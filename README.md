@@ -96,6 +96,15 @@ One row per reference point and IW **GRD** scene, from the GRD matchups (`<day>/
 - SWOT parameters: `swh_swot`, `windspeed_swot` (`wind_speed_karin`), `windspeed_2_swot`
   (`wind_speed_karin_2`); `ref_flag` is `swh_karin_qual`; the other KaRIn flags, the distances
   to the footprint edges and `ref_distance_to_coast` (NASA GSFC grid) are kept.
+- Altimeter parameters (`<day>/grd/iw` of the `alti/cci` and `alti/cmems` matchups):
+  - ESA CCI Sea State v5 L2P (`CCI-SEA-STATE-ALTI-L2-V5`): `swh_alti` (`swh`), `ref_flag` =
+    `swh_quality_level`, plus `swh_adjusted`, `swh_denoised`, `swh_uncertainty`,
+    `swh_rejection_flags`, `sea_ice_fraction`;
+  - CMEMS L3 (`CMEMS-WAV-L3-ALTI-TAC`): `swh_alti` (`VAVH`), no `ref_flag`, plus
+    `VAVH_UNFILTERED`, `WIND_SPEED`.
+
+  The extra columns depend on the reference product, so one build (recipe) takes one reference
+  product (the SWOT releases together, or one altimeter product).
 - File names carry the SWOT release (`-D0` / `-D2`) and the GRD polarization (`SV`, `SH`, `DV`,
   `DH`; a partial dual-polarization `VV` / `HH` product is filed under `SV` / `SH`).
 

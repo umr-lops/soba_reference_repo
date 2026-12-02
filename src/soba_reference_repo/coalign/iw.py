@@ -2,10 +2,11 @@
 
 A row is one reference point matched with one IW **GRD** scene (``primary_key`` = GRD SAFE name +
 ref_lon + ref_lat). The GRD matchups are read from ``<stac_root>/<collection>/<YYYY-MM-DD>/grd/iw``
-(``collection`` e.g. ``swot/d2``). The OCN and SLC twins of each GRD (same acquisition, slice
-times differing by a second or so) are found in the CDSE daily metadata Parquets with cdsodatacli
-(``match_s1_prodtypes`` parquet backend: same platform, orbit, datatake and polarisation,
-closest start time within 8 s); without a matcher their columns stay empty.
+(``collection`` e.g. ``swot/d2``, ``alti/cci``, ``alti/cmems``). The OCN and SLC twins of each
+GRD (same acquisition, slice times differing by a second or so) are found in the CDSE daily
+metadata Parquets with cdsodatacli (``match_s1_prodtypes`` parquet backend: same platform, orbit,
+datatake and polarisation, closest start time within 8 s); without a matcher their columns stay
+empty.
 
 The datasets need SAR metadata only: a ``sar_path_*`` column is empty (null) when the SAFE is not
 on the configured archives. The spec ancillary columns without a reader (or not asked for in the
@@ -45,6 +46,7 @@ class IWReference:
     params: tuple  # ((catalogue column, STAC point field), ...): the reference parameters
     flag: str | None  # STAC point field copied to ref_flag
     extras: tuple  # STAC point fields kept as they are (quality, ice, rain flags ...)
+    name: str | None = None  # <refproductname>; None: the label with "-" (SWOT, release kept)
 
 
 SWOT = IWReference(
@@ -54,7 +56,23 @@ SWOT = IWReference(
     extras=("swh_karin_uncert", "wind_speed_karin_qual", "wind_speed_karin_2_qual",
             "dynamic_ice_flag", "rain_flag"),
 )
-REFERENCES = {"PODAAC_SWOT_KARIN_L2_WINDWAVE_": SWOT}  # label prefix -> mapping (release follows)
+# Altimeters: same names as the WV catalogues of this library (products.py).
+CCI_ALTI = IWReference(
+    params=(("swh_alti", "swh"),),
+    flag="swh_quality_level",
+    extras=("swh_adjusted", "swh_denoised", "swh_uncertainty", "swh_rejection_flags",
+            "sea_ice_fraction"),
+    name="CCI-SEA-STATE-ALTI-L2-V5",
+)
+CMEMS_ALTI = IWReference(
+    params=(("swh_alti", "VAVH"),),
+    flag=None,
+    extras=("VAVH_UNFILTERED", "WIND_SPEED"),
+    name="CMEMS-WAV-L3-ALTI-TAC",
+)
+# label -> mapping; a label ending with "_" is a prefix (the SWOT release follows it).
+REFERENCES = {"PODAAC_SWOT_KARIN_L2_WINDWAVE_": SWOT, "ESACCI_SEASTATE_L2P_V5": CCI_ALTI,
+              "CMEMS_WAV_L3_ALTI_VAVH": CMEMS_ALTI}
 
 HEAD = (
     "primary_key", "sar_time", "sar_incidence_angle", "sar_elevation_angle", "sar_ground_heading",
@@ -85,7 +103,7 @@ STRINGS = {"primary_key", "sar_path_ocn", "sar_path_slc", "sar_path_grd", "sar_s
 TIMES = {"sar_time", "ref_time"}
 BOOLEANS = {"sar_angles_coarse", "sar_incidence_out_of_band"}
 INTEGERS = {"ref_flag", "swh_karin_qual", "wind_speed_karin_qual", "wind_speed_karin_2_qual",
-            "dynamic_ice_flag", "rain_flag"}
+            "dynamic_ice_flag", "rain_flag", "swh_rejection_flags"}
 MANDATORY = ("primary_key", "sar_time", "sar_safe_grd", "ref_lon", "ref_lat", "ref_time",
              "ref_id")
 
@@ -102,13 +120,17 @@ def reference_for(label: str) -> tuple[IWReference, str]:
     """(mapping, ``<refproductname>``) of a soba_matchups ``reference_product`` label.
 
     The SWOT name carries the release of the run: ``PODAAC_SWOT_KARIN_L2_WINDWAVE_D2`` ->
-    ``PODAAC-SWOT-KARIN-L2-WINDWAVE-D2`` (spec 1.5.0).
+    ``PODAAC-SWOT-KARIN-L2-WINDWAVE-D2`` (spec 1.5.0). The altimeters have a fixed name.
     """
-    for prefix, reference in REFERENCES.items():
-        if label.startswith(prefix) and len(label) > len(prefix):
-            return reference, label.replace("_", "-")
-    raise ValueError(f"no IW catalogue mapping for reference product {label!r}; "
-                     f"known: {sorted(p + '<release>' for p in REFERENCES)}")
+    for key, reference in REFERENCES.items():
+        if key.endswith("_"):
+            found = label.startswith(key) and len(label) > len(key)
+        else:
+            found = label == key
+        if found:
+            return reference, reference.name or label.replace("_", "-")
+    known = sorted(k + "<release>" if k.endswith("_") else k for k in REFERENCES)
+    raise ValueError(f"no IW catalogue mapping for reference product {label!r}; known: {known}")
 
 
 def columns(param_names, extras=(), ancillary=()) -> list:
@@ -256,7 +278,7 @@ class IW(Mode):
 
     def __init__(self, matcher=None, archives=None):
         self.matcher, self.archives = matcher, archives or Archives()
-        self.extras = SWOT.extras
+        self.extras = None  # extra columns of the reference product, set by the first day read
         self.tally = Counter()
 
     def schema(self, param_names, ancillary):
@@ -270,7 +292,7 @@ class IW(Mode):
             return pa.int64() if name in INTEGERS else pa.float64()
 
         return pa.schema([(name, kind(name))
-                          for name in columns(param_names, self.extras, ancillary)])
+                          for name in columns(param_names, self.extras or (), ancillary)])
 
     def check(self, rows, param_names, ancillary):
         for row in rows:
@@ -296,6 +318,12 @@ class IW(Mode):
             for run in find_days(collection, start, end, run=("grd", "iw"), legacy=False):
                 label = json.loads((run / "manifest.json").read_text())["reference_product"]
                 reference, product = reference_for(label)
+                if self.extras is None:
+                    self.extras = reference.extras
+                elif self.extras != reference.extras:
+                    # The schema (extra columns) is per build: one reference kind per recipe.
+                    raise ValueError(f"{label} mixed with another reference kind in one build; "
+                                     "run one recipe per reference product")
                 names = [column for column, _ in reference.params]
                 items = [json.loads(p.read_text()) for p in sorted((run / "items").glob("*.json"))]
                 twins = {}
