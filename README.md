@@ -51,6 +51,7 @@ Optional extras: `.[challenger]` (netCDF4, for the CHALLENGER and the ancillary 
 |---|---|---|
 | Co-aligned catalogues (WV, IW) | `soba_build_coalign --recipe r.toml` | [coalign.toml](examples/coalign.toml), [coalign-iw.toml](examples/coalign-iw.toml) |
 | Co-aligned catalogue report | `soba_catalogue_report --recipe r.toml \| --run-dir run [--html]` | – |
+| IW x SWOT catalogue report (PDF + HTML) | `soba_iw_catalogue_report dir_or_files... --output-dir d --version 0.1` | – |
 | Curated datasets (WV altimeter) | `soba_curate_dataset --recipe r.toml \| --run-dir run [--html]` | [alti-curation.toml](examples/alti-curation.toml), [wv-alti-curation-v2.0.toml](examples/wv-alti-curation-v2.0.toml) |
 | Curated + TEST / TARGET (SWOT, HSCAT) | `soba_create_test_dataset --recipe r.toml` | [swot-curation.toml](examples/swot-curation.toml), [hscat-curation.toml](examples/hscat-curation.toml) |
 | TARGET from published TEST files | `soba_create_target_dataset --test-dir d --out-dir d` | – |
