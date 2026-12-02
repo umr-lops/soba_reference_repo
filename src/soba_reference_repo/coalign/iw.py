@@ -73,15 +73,29 @@ ANCILLARY = ("sea_ice_concentration", "bathymetry", "WW3_Hs", "ECMWF_Wind_Speed"
 # empirical uncertainty of the angles (deg, 68th percentile of the difference to ESA OCN angles).
 EXTRA = ("ref_flag", "ref_source", "ref_time_delta_min", "sar_incidence_angle_uncertainty",
          "sar_elevation_angle_uncertainty", "sar_ground_heading_uncertainty",
-         "sar_angles_coarse", "sar_orbit_direction")
+         "sar_angles_coarse", "sar_incidence_out_of_band", "sar_orbit_direction")
+# sar_incidence_out_of_band: true when sar_incidence_angle lies outside the IW swath band
+# (ESA nominal 29.1-46.0 deg) widened by INCIDENCE_BAND_MARGIN, i.e. the s1-geometry estimate is
+# implausible (seen at ~-76 S, mostly coarse estimates). Values are kept; null when the incidence
+# is missing. Curation decides what to do with the flagged rows.
+IW_INCIDENCE_BAND = (29.1, 46.0)
+INCIDENCE_BAND_MARGIN = 3.0  # deg, s1-geometry p68 uncertainty beyond the far swath edge
 STRINGS = {"primary_key", "sar_path_ocn", "sar_path_slc", "sar_path_grd", "sar_safe_grd",
            "sar_safe_slc", "sar_safe_ocn", "ref_id", "ref_source", "sar_orbit_direction"}
 TIMES = {"sar_time", "ref_time"}
-BOOLEANS = {"sar_angles_coarse"}
+BOOLEANS = {"sar_angles_coarse", "sar_incidence_out_of_band"}
 INTEGERS = {"ref_flag", "swh_karin_qual", "wind_speed_karin_qual", "wind_speed_karin_2_qual",
             "dynamic_ice_flag", "rain_flag"}
 MANDATORY = ("primary_key", "sar_time", "sar_safe_grd", "ref_lon", "ref_lat", "ref_time",
              "ref_id")
+
+
+def incidence_out_of_band(incidence: float | None) -> bool | None:
+    """True when ``incidence`` (deg) is outside the widened IW swath band, None when missing."""
+    if incidence is None or incidence != incidence:
+        return None
+    low, high = IW_INCIDENCE_BAND
+    return not (low - INCIDENCE_BAND_MARGIN <= incidence <= high + INCIDENCE_BAND_MARGIN)
 
 
 def reference_for(label: str) -> tuple[IWReference, str]:
@@ -212,6 +226,8 @@ def item_rows(item: dict, reference: IWReference, twins: dict, archives: Archive
                     p.get("sar_elevation_angle_uncertainty")),
                 "sar_angles_coarse": (None if p.get("sar_angles_coarse") is None
                                       else bool(p["sar_angles_coarse"])),
+                "sar_incidence_out_of_band": incidence_out_of_band(
+                    as_float(p.get("sar_incidence_angle"))),
                 "sar_distance_to_along_track_edge": as_float(
                     p.get("sar_distance_to_along_track_edge")),
                 "sar_distance_to_cross_track_edge": as_float(

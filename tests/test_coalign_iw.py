@@ -223,3 +223,30 @@ def test_angle_uncertainties_are_optional_float_columns(tmp_path):
     assert (rows[1.0]["sar_incidence_angle_uncertainty"],
             rows[3.0]["sar_elevation_angle_uncertainty"]) == (0.9, 3.4)
     assert rows[5.0]["sar_incidence_angle_uncertainty"] is None
+
+
+def test_incidence_out_of_band_flag_keeps_values(tmp_path):
+    collection = tmp_path / "swot" / "d2"
+    write_day(collection, "2026-11-22", [item(GRD, [
+        point(1.0, 2.0, sar_incidence_angle=38.0),
+        point(3.0, 4.0, sar_incidence_angle=18.4),   # Antarctic coarse estimate
+        point(5.0, 6.0, sar_incidence_angle=55.1),
+        point(7.0, 8.0, sar_incidence_angle=26.1),   # band edge 29.1 - 3.0: kept in band
+        point(9.0, 10.0, sar_incidence_angle=None),
+    ])])
+    paths, _ = build_catalogues([collection], "2026-11-22", "2026-11-22", tmp_path / "out",
+                                production="20261202", mode=iw.IW())
+    table = pq.read_table(paths[0])
+    assert str(table.schema.field("sar_incidence_out_of_band").type) == "bool"
+    rows = {r["ref_lon"]: r for r in table.to_pylist()}
+    assert {lon: r["sar_incidence_out_of_band"] for lon, r in rows.items()} == \
+        {1.0: False, 3.0: True, 5.0: True, 7.0: False, 9.0: None}
+    assert rows[3.0]["sar_incidence_angle"] == 18.4  # value kept
+    assert table.column_names.index("sar_incidence_out_of_band") == \
+        table.column_names.index("sar_angles_coarse") + 1
+
+
+def test_incidence_out_of_band_helper():
+    assert iw.incidence_out_of_band(float("nan")) is None
+    assert iw.incidence_out_of_band(49.0) is False
+    assert iw.incidence_out_of_band(49.01) is True
