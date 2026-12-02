@@ -250,3 +250,43 @@ def test_incidence_out_of_band_helper():
     assert iw.incidence_out_of_band(float("nan")) is None
     assert iw.incidence_out_of_band(49.0) is False
     assert iw.incidence_out_of_band(49.01) is True
+
+
+CCI_POINT = {"swh": 1.49, "swh_adjusted": 1.42, "swh_denoised": 1.31, "swh_uncertainty": 0.06,
+             "swh_quality_level": 3, "swh_rejection_flags": 0, "sea_ice_fraction": 0.0}
+CMEMS_POINT = {"VAVH": 0.70, "VAVH_UNFILTERED": 0.75, "WIND_SPEED": None}
+
+
+@pytest.mark.parametrize("label, product, fields, flag, extras", [
+    ("ESACCI_SEASTATE_L2P_V5", "CCI-SEA-STATE-ALTI-L2-V5", CCI_POINT, 3,
+     {"swh_adjusted": 1.42, "swh_uncertainty": 0.06, "swh_rejection_flags": 0,
+      "sea_ice_fraction": 0.0}),
+    ("CMEMS_WAV_L3_ALTI_VAVH", "CMEMS-WAV-L3-ALTI-TAC", CMEMS_POINT, None,
+     {"VAVH_UNFILTERED": 0.75, "WIND_SPEED": None}),
+])
+def test_altimeter_catalogues(tmp_path, label, product, fields, flag, extras):
+    collection = tmp_path / "alti" / "x"
+    write_day(collection, "2026-11-22", [item(GRD, [point(1.0, 2.0, **fields)])], label=label)
+    paths, _ = build_catalogues([collection], "2026-11-22", "2026-11-22", tmp_path / "out",
+                                production="20261202", mode=iw.IW())
+    assert [p.name for p in paths] == [
+        f"S1C_coaligned_catalogue_IW_20261122_20261122_20261202_DV_{product}_0.1.parquet"]
+    table = pq.read_table(paths[0])
+    row = table.to_pylist()[0]
+    assert row["swh_alti"] == fields.get("swh", fields.get("VAVH"))
+    assert row["ref_flag"] == flag
+    for name, value in extras.items():
+        assert row[name] == value
+    assert "swh_karin_qual" not in table.schema.names
+    if "swh_rejection_flags" in extras:
+        assert str(table.schema.field("swh_rejection_flags").type) == "int64"
+
+
+def test_one_build_takes_one_reference_kind(tmp_path):
+    swot, alti = tmp_path / "swot" / "d2", tmp_path / "alti" / "cci"
+    write_day(swot, "2026-11-22", [item(GRD, [point(1.0, 2.0)])])
+    write_day(alti, "2026-11-22", [item(GRD, [point(3.0, 4.0, **CCI_POINT)])],
+              label="ESACCI_SEASTATE_L2P_V5")
+    with pytest.raises(ValueError, match="one recipe per reference product"):
+        build_catalogues([swot, alti], "2026-11-22", "2026-11-22", tmp_path / "out",
+                         mode=iw.IW())
