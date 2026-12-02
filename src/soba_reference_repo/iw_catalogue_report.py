@@ -1,14 +1,20 @@
-"""PDF + HTML description of the IW x SWOT KaRIn co-aligned catalogues.
+"""PDF + HTML description of the IW co-aligned catalogues (SWOT KaRIn or altimeters).
 
-The IW catalogues (``coalign/iw.py``) hold one row per SWOT KaRIn 2 km cell inside a Sentinel-1
-IW GRD footprint, with the OCN and SLC twins of the GRD on the same row. They are much larger than
-the WV ones (tens of millions of rows), so this report never loads a whole file: each Parquet is
-read batch by batch, a few columns at a time, into fixed-bin aggregates (counts per 2 degree cell,
-per month and satellite, histograms, flag counts). Fill rates come from the same pass.
+The IW catalogues (``coalign/iw.py``) hold one row per reference point (a SWOT KaRIn 2 km cell or
+a 1 Hz altimeter point) inside a Sentinel-1 IW GRD footprint, with the OCN and SLC twins of the
+GRD on the same row. They can be large (tens of millions of rows), so this report never loads a
+whole file: each Parquet is read batch by batch, a few columns at a time, into fixed-bin
+aggregates (counts per 2 degree cell, per month and satellite, histograms, flag counts, reference
+missions). Fill rates come from the same pass.
 
-One document covers every catalogue of a release set (e.g. D0 and D2 runs, all satellites and
-polarizations): ``<output_dir>/S1_catalogue_IW_SWOT_KARIN_<version>.{pdf,html}`` plus the figures
-and ``iw_catalogue_report.json`` (the aggregates). The PDF uses the SOBA LaTeX style
+One document covers one family of catalogues, found from the file names (``PROFILES``):
+
+- ``swot``: every SWOT release (D0, D2) -> ``S1_catalogue_IW_SWOT_KARIN_<version>``;
+- ``alti``: ESA CCI Sea State v5 and CMEMS L3 -> ``S1_catalogue_IW_ALTI_<version>``.
+
+Each section of the document is one release (SWOT) or one reference product (altimeters). The
+outputs are ``<output_dir>/<stem>_<version>.{pdf,html}``, the figures and
+``iw_catalogue_report.json`` (the aggregates). The PDF uses the SOBA LaTeX style
 (``assets/latex/soba.sty``); the HTML page is standalone (figures embedded).
 """
 
@@ -31,25 +37,14 @@ from .pdf_support import (ASSET_DIR, compile_pdf, library_version, purge_latex_b
                           stage_latex_assets)
 from .plotting import MISSION_COLORS
 
-DOCUMENT_STEM = "S1_catalogue_IW_SWOT_KARIN"
 NAME_RE = re.compile(
     r"^(?P<sat>S1[A-D])_coaligned_catalogue_IW_(?P<start>\d{8})_(?P<end>\d{8})_(?P<prod>\d{8})_"
-    r"(?P<pol>[A-Z]{2})_(?P<ref>PODAAC-SWOT-KARIN-L2-WINDWAVE-(?P<release>D\d+))_"
-    r"(?P<version>[\d.]+)\.parquet$")
+    r"(?P<pol>[A-Z]{2})_(?P<ref>[A-Za-z0-9.-]+?)_(?P<version>\d+\.\d+)\.parquet$")
+SWOT_PREFIX = "PODAAC-SWOT-KARIN-L2-WINDWAVE-"
+ALTI_SECTIONS = {"CCI-SEA-STATE-ALTI-L2-V5": "CCI", "CMEMS-WAV-L3-ALTI-TAC": "CMEMS"}
 MAP_STEP = 2.0  # degrees
-HISTOGRAMS = {  # column: (label, low, high, step)
-    "swh_swot": ("SWOT KaRIn Hs (m)", 0.0, 15.0, 0.1),
-    "windspeed_swot": ("SWOT KaRIn wind speed (m/s)", 0.0, 30.0, 0.25),
-    "sar_incidence_angle": ("SAR incidence angle (deg)", 10.0, 65.0, 0.5),
-    "ref_distance_to_coast": ("Distance to coast (km, negative on land)", -300.0, 600.0, 5.0),
-    "ref_time_delta_min": ("SWOT - SAR time difference (min)", -60.0, 60.0, 1.0),
-    "ECMWF_Wind_Speed": ("ECMWF 10 m wind speed (m/s)", 0.0, 30.0, 0.25),
-}
-READ_COLUMNS = ("ref_lon", "ref_lat", "ref_time", "sar_angles_coarse",
-                "sar_incidence_out_of_band", "sea_ice_concentration", "rain_flag",
-                "dynamic_ice_flag", "sar_safe_ocn", "sar_safe_slc", "sar_path_ocn",
-                "sar_path_slc", "sar_path_grd", *HISTOGRAMS)
-FLAGS = {  # label: description
+INCIDENCE_BINS = (10.0, 65.0, 0.5)
+FLAGS = {  # label: description, for every family
     "rows": "all rows",
     "ocn_twin": "an OCN twin of the GRD is known (sar_safe_ocn filled)",
     "slc_twin": "an SLC twin of the GRD is known (sar_safe_slc filled)",
@@ -59,12 +54,10 @@ FLAGS = {  # label: description
     "grd_on_disk": "the GRD SAFE is on the Ifremer archive (sar_path_grd filled)",
     "land": "reference point on land (ref_distance_to_coast < 0)",
     "sea_ice": "sea ice concentration > 0.15",
-    "rain": "SWOT rain_flag > 0",
-    "dynamic_ice": "SWOT dynamic_ice_flag > 0",
     "angles_coarse": "coarse s1-geometry angles (sar_angles_coarse)",
     "incidence_out_of_band": "incidence outside the IW band (sar_incidence_out_of_band)",
 }
-COLUMN_DESCRIPTIONS = {
+COLUMN_DESCRIPTIONS = {  # shared by every family; PROFILES[...]["columns"] adds or overrides
     "primary_key": "GRD SAFE name + reference longitude + latitude (4 decimals): row identifier.",
     "sar_time": "Start time of the GRD acquisition (UTC).",
     "sar_incidence_angle": "SAR incidence angle at the reference point (deg, s1-geometry).",
@@ -80,13 +73,10 @@ COLUMN_DESCRIPTIONS = {
     "sar_safe_grd": "GRD SAFE name (the matchup scene).",
     "sar_safe_slc": "SLC twin SAFE name (same datatake, cdsodatacli); null when unknown.",
     "sar_safe_ocn": "OCN twin SAFE name (same datatake, cdsodatacli); null when unknown.",
-    "ref_lon": "Longitude of the SWOT KaRIn 2 km cell (deg).",
-    "ref_lat": "Latitude of the SWOT KaRIn 2 km cell (deg).",
-    "swh_swot": "SWOT KaRIn significant wave height swh_karin (m).",
-    "windspeed_swot": "SWOT KaRIn wind speed wind_speed_karin (m/s).",
-    "windspeed_2_swot": "SWOT KaRIn wind speed wind_speed_karin_2 (m/s).",
-    "ref_time": "SWOT KaRIn cell time (UTC).",
-    "ref_id": "SWOT L2 LR SSH WindWave file of the cell.",
+    "ref_lon": "Longitude of the reference point (deg).",
+    "ref_lat": "Latitude of the reference point (deg).",
+    "ref_time": "Reference point time (UTC).",
+    "ref_id": "Reference file of the point.",
     "ref_distance_to_coast": "Signed distance to coast (km, negative on land), NASA GSFC grid.",
     "sea_ice_concentration": "Sea ice concentration (0..1), Bremen ASI v5.4 AMSR2, 6.25 km.",
     "bathymetry": "Water depth from GEBCO 2019 (m, positive in water, negative on land).",
@@ -97,9 +87,8 @@ COLUMN_DESCRIPTIONS = {
     "ERA5_Wind_Speed": "ERA5 reanalysis 10 m wind speed, 0.25 deg hourly (m/s).",
     "ERA5_Wind_Direction": "ERA5 10 m wind direction, 'to' convention (deg from north).",
     "imerg_rainrate": "GPM IMERG Late V07B rain rate, 0.1 deg half-hourly (mm/h).",
-    "ref_flag": "SWOT swh_karin_qual quality flag.",
-    "ref_source": "Reference source name.",
-    "ref_time_delta_min": "SWOT minus SAR time difference (min).",
+    "ref_source": "Reference mission (source) of the point.",
+    "ref_time_delta_min": "Reference minus SAR time difference (min).",
     "sar_incidence_angle_uncertainty": "Empirical incidence angle uncertainty (deg, p68 vs OCN).",
     "sar_elevation_angle_uncertainty": "Empirical elevation angle uncertainty (deg, p68 vs OCN).",
     "sar_ground_heading_uncertainty": "Ground heading uncertainty (deg).",
@@ -107,22 +96,11 @@ COLUMN_DESCRIPTIONS = {
     "sar_incidence_out_of_band": "True when the incidence is outside the IW band 29.1-46.0 deg "
                                  "widened by 3 deg (value kept).",
     "sar_orbit_direction": "Sentinel-1 orbit direction (ascending / descending).",
-    "swh_karin_uncert": "SWOT KaRIn Hs uncertainty (m).",
-    "wind_speed_karin_qual": "SWOT wind_speed_karin quality flag.",
-    "wind_speed_karin_2_qual": "SWOT wind_speed_karin_2 quality flag.",
-    "dynamic_ice_flag": "SWOT dynamic ice flag.",
-    "rain_flag": "SWOT rain flag.",
 }
-SCOPE = ("Sentinel-1 IW scenes (GRD, with their OCN and SLC twins) co-located with SWOT KaRIn "
-         "L2 LR WindWave 2 km cells, enriched with model and satellite ancillary fields. "
-         "Pre-curation catalogue: every matched cell is kept.")
-PRODUCTION = [
-    "Matchups: umr-lops/soba_matchups (STAC items, schema 24), one item per Sentinel-1 IW scene "
-    "and SWOT product; every KaRIn 2 km cell inside the SAR footprint within 60 min is kept. "
-    "Runs per product type (GRD, OCN, SLC) and SWOT release (D0 = PGD0/PID0, D2 = PGD2/PID2, "
-    "PG preferred over PI for a given cycle and pass).",
-    "SAR geometry: incidence, elevation and heading at each cell from s1-geometry, with an "
-    "empirical uncertainty; coarse estimates are flagged (sar_angles_coarse).",
+_SAR_PRODUCTION = [
+    "SAR geometry: incidence, elevation and heading at each point from s1-geometry, with an "
+    "empirical uncertainty; coarse estimates are flagged (sar_angles_coarse) and implausible "
+    "incidences too (sar_incidence_out_of_band).",
     "Rows: built from the GRD matchups (primary key on the GRD SAFE). The OCN and SLC twins of "
     "each GRD are found in the CDSE daily metadata Parquets with cdsodatacli (same platform, "
     "orbit, datatake and polarisation, closest start time). SAFE paths are filled only when the "
@@ -132,25 +110,136 @@ PRODUCTION = [
     "distance to coast.",
     "Library: umr-lops/soba_reference_repo (coalign IW recipe, soba_build_coalign).",
 ]
+PROFILES = {
+    "swot": {
+        "stem": "S1_catalogue_IW_SWOT_KARIN",
+        "title": "SWOT KaRIn",
+        "title_tex": "SWOT KaRIn",
+        "points": "SWOT KaRIn cells",
+        "sections": "SWOT releases",
+        "section_title": lambda s: f"SWOT release {s}",
+        "histograms": {  # column: (label, low, high, step)
+            "swh_swot": ("SWOT KaRIn Hs (m)", 0.0, 15.0, 0.1),
+            "windspeed_swot": ("SWOT KaRIn wind speed (m/s)", 0.0, 30.0, 0.25),
+            "sar_incidence_angle": ("SAR incidence angle (deg)", *INCIDENCE_BINS),
+            "ref_distance_to_coast": ("Distance to coast (km, negative on land)",
+                                      -300.0, 600.0, 5.0),
+            "ref_time_delta_min": ("SWOT - SAR time difference (min)", -60.0, 60.0, 1.0),
+            "ECMWF_Wind_Speed": ("ECMWF 10 m wind speed (m/s)", 0.0, 30.0, 0.25),
+        },
+        "flags": {"rain": "SWOT rain_flag > 0", "dynamic_ice": "SWOT dynamic_ice_flag > 0"},
+        "scope": "Sentinel-1 IW scenes (GRD, with their OCN and SLC twins) co-located with SWOT "
+                 "KaRIn L2 LR WindWave 2 km cells, enriched with model and satellite ancillary "
+                 "fields. Pre-curation catalogue: every matched cell is kept.",
+        "production": [
+            "Matchups: umr-lops/soba_matchups (STAC items, schema 24), one item per Sentinel-1 "
+            "IW scene and SWOT product; every KaRIn 2 km cell inside the SAR footprint within "
+            "60 min is kept. Runs per product type (GRD, OCN, SLC) and SWOT release (D0 = "
+            "PGD0/PID0, D2 = PGD2/PID2, PG preferred over PI for a given cycle and pass).",
+            *_SAR_PRODUCTION,
+        ],
+        "columns": {
+            "ref_lon": "Longitude of the SWOT KaRIn 2 km cell (deg).",
+            "ref_lat": "Latitude of the SWOT KaRIn 2 km cell (deg).",
+            "swh_swot": "SWOT KaRIn significant wave height swh_karin (m).",
+            "windspeed_swot": "SWOT KaRIn wind speed wind_speed_karin (m/s).",
+            "windspeed_2_swot": "SWOT KaRIn wind speed wind_speed_karin_2 (m/s).",
+            "ref_time": "SWOT KaRIn cell time (UTC).",
+            "ref_id": "SWOT L2 LR SSH WindWave file of the cell.",
+            "ref_flag": "SWOT swh_karin_qual quality flag.",
+            "ref_source": "Reference source name.",
+            "ref_time_delta_min": "SWOT minus SAR time difference (min).",
+            "swh_karin_uncert": "SWOT KaRIn Hs uncertainty (m).",
+            "wind_speed_karin_qual": "SWOT wind_speed_karin quality flag.",
+            "wind_speed_karin_2_qual": "SWOT wind_speed_karin_2 quality flag.",
+            "dynamic_ice_flag": "SWOT dynamic ice flag.",
+            "rain_flag": "SWOT rain flag.",
+        },
+    },
+    "alti": {
+        "stem": "S1_catalogue_IW_ALTI",
+        "title": "altimeters (ESA CCI Sea State v5, CMEMS L3)",
+        "title_tex": "altimeters (ESA CCI Sea State v5, CMEMS L3)",
+        "points": "altimeter 1 Hz points",
+        "sections": "reference products",
+        "section_title": lambda s: {"CCI": "ESA CCI Sea State v5 L2P (CCI-SEA-STATE-ALTI-L2-V5)",
+                                    "CMEMS": "CMEMS L3 NRT VAVH (CMEMS-WAV-L3-ALTI-TAC)"}.get(s, s),
+        "histograms": {
+            "swh_alti": ("Altimeter Hs (m)", 0.0, 15.0, 0.1),
+            "WW3_Hs": ("WAVEWATCH III Hs (m)", 0.0, 15.0, 0.1),
+            "sar_incidence_angle": ("SAR incidence angle (deg)", *INCIDENCE_BINS),
+            "ref_distance_to_coast": ("Distance to coast (km, negative on land)",
+                                      -300.0, 600.0, 5.0),
+            "ref_time_delta_min": ("Altimeter - SAR time difference (min)", -30.0, 30.0, 0.5),
+            "ECMWF_Wind_Speed": ("ECMWF 10 m wind speed (m/s)", 0.0, 30.0, 0.25),
+        },
+        "flags": {"quality_good": "CCI swh_quality_level = 3 (good; CMEMS: no flag)"},
+        "scope": "Sentinel-1 IW scenes (GRD, with their OCN and SLC twins) co-located with 1 Hz "
+                 "altimeter significant wave heights (ESA CCI Sea State v5 L2P and CMEMS L3 NRT, "
+                 "all missions), enriched with model and satellite ancillary fields. "
+                 "Pre-curation catalogue: every matched point is kept.",
+        "production": [
+            "Matchups: umr-lops/soba_matchups (STAC items, schema 24), one item per Sentinel-1 "
+            "IW scene and altimeter file; every 1 Hz point inside the SAR footprint within 30 "
+            "min is kept. Runs per product type (GRD, OCN, SLC) and reference product: ESA CCI "
+            "Sea State v5 L2P (2014-10 to 2025) and CMEMS WAVE_GLO_PHY_SWH_L3_NRT_014_001 "
+            "(2019-07 onwards).",
+            *_SAR_PRODUCTION,
+        ],
+        "columns": {
+            "ref_lon": "Longitude of the altimeter 1 Hz point (deg).",
+            "ref_lat": "Latitude of the altimeter 1 Hz point (deg).",
+            "swh_alti": "Altimeter significant wave height: CCI swh, CMEMS VAVH (m).",
+            "ref_time": "Altimeter point time (UTC).",
+            "ref_id": "Altimeter file of the point (CCI L2P or CMEMS L3 3-hour file).",
+            "ref_flag": "CCI swh_quality_level (3 = good); null for CMEMS (no flag).",
+            "ref_source": "Altimeter mission of the point (e.g. Jason-3 altimeter).",
+            "ref_time_delta_min": "Altimeter minus SAR time difference (min).",
+            "swh_adjusted": "CCI swh adjusted (inter-calibrated) (m).",
+            "swh_denoised": "CCI swh denoised (m).",
+            "swh_uncertainty": "CCI swh uncertainty (m).",
+            "swh_rejection_flags": "CCI swh rejection flags (bit field).",
+            "sea_ice_fraction": "CCI sea ice fraction along the track (0..1).",
+            "VAVH_UNFILTERED": "CMEMS unfiltered significant wave height (m).",
+            "WIND_SPEED": "CMEMS altimeter wind speed (m/s); null before mid-2020 (not in the "
+                          "NRT files).",
+        },
+    },
+}
+# Columns read for the aggregates, besides the histograms of the profile.
+BASE_COLUMNS = ("ref_lon", "ref_lat", "ref_time", "ref_source", "ref_flag", "sar_angles_coarse",
+                "sar_incidence_out_of_band", "sea_ice_concentration", "rain_flag",
+                "dynamic_ice_flag", "sar_safe_ocn", "sar_safe_slc", "sar_path_ocn",
+                "sar_path_slc", "sar_path_grd", "sar_incidence_angle", "ref_distance_to_coast")
 
 
 def describe_file(path) -> dict:
-    """File-name fields of an IW SWOT catalogue."""
-    match = NAME_RE.match(Path(path).name)
-    if not match:
-        raise ValueError(f"not an IW SWOT KaRIn catalogue name: {Path(path).name}")
-    return match.groupdict()
+    """File-name fields of an IW catalogue, with its ``family`` and ``section``.
+
+    ``section`` (also ``release`` for SWOT) is the SWOT release or the altimeter product.
+    """
+    name = Path(path).name
+    match = NAME_RE.match(name)
+    info = match.groupdict() if match else None
+    if info and info["ref"].startswith(SWOT_PREFIX) and len(info["ref"]) > len(SWOT_PREFIX):
+        section = info["ref"][len(SWOT_PREFIX):]
+        return {**info, "family": "swot", "section": section, "release": section}
+    if info and info["ref"] in ALTI_SECTIONS:
+        return {**info, "family": "alti", "section": ALTI_SECTIONS[info["ref"]]}
+    raise ValueError(f"not an IW SWOT KaRIn or altimeter catalogue name: {name}")
 
 
-def _empty_aggregate() -> dict:
+def _empty_aggregate(histograms) -> dict:
     nlon, nlat = int(360 / MAP_STEP), int(180 / MAP_STEP)
+    low, high, step = INCIDENCE_BINS
     return {
         "map": np.zeros((nlat, nlon), dtype=np.int64),
         "monthly": defaultdict(lambda: defaultdict(int)),  # sat -> YYYY-MM -> rows
-        "hist": {c: np.zeros(int(round((hi - lo) / step)), dtype=np.int64)
-                 for c, (_, lo, hi, step) in HISTOGRAMS.items()},
-        "hist_out_of_band": np.zeros(int(round((65.0 - 10.0) / 0.5)), dtype=np.int64),
+        "hist": {c: np.zeros(int(round((hi - lo) / st)), dtype=np.int64)
+                 for c, (_, lo, hi, st) in histograms.items()},
+        "hist_out_of_band": np.zeros(int(round((high - low) / step)), dtype=np.int64),
         "flags": defaultdict(int),
+        "sources": defaultdict(int),  # reference mission -> rows
     }
 
 
@@ -172,11 +261,11 @@ def _hist(values, low, high, step) -> np.ndarray:
     return counts
 
 
-def accumulate(path, aggregate, satellite, batch_size=2_000_000) -> dict:
+def accumulate(path, aggregate, satellite, histograms, batch_size=2_000_000) -> dict:
     """Add one catalogue to ``aggregate``; returns the file's fill counts per column."""
     parquet = pq.ParquetFile(path)
     names = parquet.schema_arrow.names
-    columns = [c for c in READ_COLUMNS if c in names]
+    columns = [c for c in dict.fromkeys((*BASE_COLUMNS, *histograms)) if c in names]
     for batch in parquet.iter_batches(batch_size=batch_size, columns=columns):
         n = batch.num_rows
         col = {name: batch.column(name) for name in columns}
@@ -187,7 +276,10 @@ def accumulate(path, aggregate, satellite, batch_size=2_000_000) -> dict:
         months = pc.strftime(col["ref_time"], format="%Y-%m").to_numpy(zero_copy_only=False)
         for month, count in zip(*np.unique(months.astype(str), return_counts=True)):
             aggregate["monthly"][satellite][month] += int(count)
-        for name, (_, low, high, step) in HISTOGRAMS.items():
+        if "ref_source" in col:
+            for entry in pc.value_counts(col["ref_source"]).to_pylist():
+                aggregate["sources"][entry["values"] or "(none)"] += int(entry["counts"])
+        for name, (_, low, high, step) in histograms.items():
             if name in col:
                 aggregate["hist"][name] += _hist(_floats(col[name]), low, high, step)
         flags = aggregate["flags"]
@@ -206,13 +298,15 @@ def accumulate(path, aggregate, satellite, batch_size=2_000_000) -> dict:
         for flag, name in (("rain", "rain_flag"), ("dynamic_ice", "dynamic_ice_flag")):
             if name in col:
                 flags[flag] += int((_floats(col[name]) > 0).sum())
+        if "swh_alti" in names and "ref_flag" in col:  # altimeters: CCI swh_quality_level
+            flags["quality_good"] += int((_floats(col["ref_flag"]) == 3).sum())
         if "sar_angles_coarse" in col:
             flags["angles_coarse"] += int(_true(col["sar_angles_coarse"]).sum())
         if "sar_incidence_out_of_band" in col:
             out = _true(col["sar_incidence_out_of_band"])
             flags["incidence_out_of_band"] += int(out.sum())
             aggregate["hist_out_of_band"] += _hist(
-                _floats(col["sar_incidence_angle"])[out], 10.0, 65.0, 0.5)
+                _floats(col["sar_incidence_angle"])[out], *INCIDENCE_BINS)
     fill = defaultdict(int)
     metadata = parquet.metadata
     for group in range(metadata.num_row_groups):
@@ -226,14 +320,23 @@ def accumulate(path, aggregate, satellite, batch_size=2_000_000) -> dict:
 
 
 def collect(paths) -> dict:
-    """Aggregates per SWOT release over the catalogue ``paths``."""
-    files, releases, schema = [], {}, None
-    for path in sorted(paths, key=lambda p: Path(p).name):
-        info = describe_file(path)
+    """Aggregates per section (SWOT release or altimeter product) over the catalogue ``paths``.
+
+    The aggregates are under ``releases`` (one key per section) for every family.
+    """
+    paths = sorted(paths, key=lambda p: Path(p).name)
+    infos = [describe_file(path) for path in paths]
+    families = {info["family"] for info in infos}
+    if len(families) != 1:
+        found = sorted(families) or "none"
+        raise ValueError(f"one report covers one catalogue family, got {found}")
+    family = families.pop()
+    histograms = PROFILES[family]["histograms"]
+    files, releases = [], {}
+    for path, info in zip(paths, infos):
         parquet = pq.ParquetFile(path)
-        schema = schema or parquet.schema_arrow
-        aggregate = releases.setdefault(info["release"], _empty_aggregate())
-        fill = accumulate(path, aggregate, info["sat"])
+        aggregate = releases.setdefault(info["section"], _empty_aggregate(histograms))
+        fill = accumulate(path, aggregate, info["sat"], histograms)
         rows = parquet.metadata.num_rows
         attrs = {k.decode(): v.decode("utf-8", errors="replace")
                  for k, v in (parquet.schema_arrow.metadata or {}).items()
@@ -242,13 +345,13 @@ def collect(paths) -> dict:
                       "size_mb": Path(path).stat().st_size / 1e6, "fill": fill, "attrs": attrs,
                       "columns": parquet.schema_arrow.names,
                       "types": {f.name: str(f.type) for f in parquet.schema_arrow}})
-    return {"files": files, "releases": releases}
+    return {"family": family, "files": files, "releases": releases}
 
 
 # ----------------------------------------------------------------------------- figures
 
 def plot_figures(collected, out_dir) -> dict:
-    """PNG figures per release; returns {key: path}."""
+    """PNG figures per section; returns {key: path}."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -256,6 +359,7 @@ def plot_figures(collected, out_dir) -> dict:
     from matplotlib import pyplot as plt
     from matplotlib.patches import Polygon
 
+    profile = PROFILES[collected["family"]]
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     land = json.loads((ASSET_DIR / "maps/ne_110m_land.geojson").read_text())
@@ -276,7 +380,8 @@ def plot_figures(collected, out_dir) -> dict:
                 ax.add_patch(Polygon(polygon[0], facecolor="none", edgecolor="#8a8984",
                                      linewidth=0.35, zorder=3))
         ax.set(xlim=(-180, 180), ylim=(-90, 90), aspect="equal",
-               title=f"{release}: {int(agg['flags']['rows']):,} rows (SWOT KaRIn cells x IW GRD)")
+               title=f"{release}: {int(agg['flags']['rows']):,} rows "
+                     f"({profile['points']} x IW GRD)")
         fig.colorbar(mesh, ax=ax, fraction=0.03, pad=0.02, label=f"rows per {MAP_STEP:g} deg cell")
         fig.tight_layout()
         figures[f"map_{release}"] = out_dir / f"map_{release}.png"
@@ -294,7 +399,7 @@ def plot_figures(collected, out_dir) -> dict:
         step = max(1, len(months) // 18)
         ax.set_xticks(range(0, len(months), step), months[::step], rotation=45, ha="right",
                       fontsize=8)
-        ax.set(ylabel="rows", title=f"{release}: rows per month of SWOT time")
+        ax.set(ylabel="rows", title=f"{release}: rows per month of reference time")
         ax.legend(fontsize=8)
         fig.tight_layout()
         figures[f"monthly_{release}"] = out_dir / f"monthly_{release}.png"
@@ -302,7 +407,8 @@ def plot_figures(collected, out_dir) -> dict:
         plt.close(fig)
         # histograms
         fig, axes = plt.subplots(2, 3, figsize=(11, 6))
-        for ax, (name, (label, low, high, step)) in zip(axes.flat, HISTOGRAMS.items()):
+        for ax, (name, (label, low, high, step)) in zip(axes.flat,
+                                                        profile["histograms"].items()):
             edges = np.linspace(low, high, len(agg["hist"][name]) + 1)
             ax.stairs(agg["hist"][name], edges, fill=True, baseline=0.8, color="#2a626d", alpha=0.8,
                       label="all rows")
@@ -325,9 +431,9 @@ def plot_figures(collected, out_dir) -> dict:
 # ----------------------------------------------------------------------------- tables
 
 def flag_table(collected) -> list[tuple]:
-    """(flag, description, {release: (count, percent)})."""
+    """(flag, description, {section: (count, percent)})."""
     rows = []
-    for flag, description in FLAGS.items():
+    for flag, description in {**FLAGS, **PROFILES[collected["family"]]["flags"]}.items():
         cells = {}
         for release, agg in sorted(collected["releases"].items()):
             total = agg["flags"]["rows"] or 1
@@ -342,20 +448,32 @@ def column_table(collected) -> list[tuple]:
     files = collected["files"]
     total = sum(f["rows"] for f in files) or 1
     names = list(dict.fromkeys(c for f in files for c in f["columns"]))
+    descriptions = {**COLUMN_DESCRIPTIONS, **PROFILES[collected["family"]]["columns"]}
     table = []
     for name in names:
         filled = sum(f["fill"].get(name, 0) for f in files)
         kind = next(f["types"][name] for f in files if name in f["types"])
-        table.append((name, kind, 100.0 * filled / total, COLUMN_DESCRIPTIONS.get(name, "")))
+        table.append((name, kind, 100.0 * filled / total, descriptions.get(name, "")))
+    return table
+
+
+def source_table(collected) -> list[tuple]:
+    """(section, reference mission, rows, percent of the section), most rows first."""
+    table = []
+    for release, agg in sorted(collected["releases"].items()):
+        total = agg["flags"]["rows"] or 1
+        for source, count in sorted(agg["sources"].items(), key=lambda kv: -kv[1]):
+            table.append((release, source, count, 100.0 * count / total))
     return table
 
 
 def _common_attrs(collected) -> list[tuple]:
+    first = collected["files"][0]["attrs"]
     keys = ("sar_mode", "ref_product", "version", "creation_date", "stac_root", "stac_days",
-            "source swot", "source ancillary datasets", "library used to produce the parquet",
+            *[k for k in first if k.startswith("source ") and k != "source ancillary datasets"],
+            "source ancillary datasets", "library used to produce the parquet",
             "library version", "triplets", "ancillary columns not filled",
-            "sar_parquet_root") + tuple(
-        k for k in collected["files"][0]["attrs"] if k.startswith("ancillary path"))
+            "sar_parquet_root") + tuple(k for k in first if k.startswith("ancillary path"))
     rows = []
     for key in keys:
         values = sorted({f["attrs"].get(key, "") for f in collected["files"]})
@@ -380,6 +498,7 @@ def _breakable(text) -> str:
 
 
 def build_latex(collected, figures, *, version, production_date, image_dir_name) -> str:
+    profile = PROFILES[collected["family"]]
     files = collected["files"]
     total = sum(f["rows"] for f in files)
     releases = sorted(collected["releases"])
@@ -394,10 +513,11 @@ def build_latex(collected, figures, *, version, production_date, image_dir_name)
         r"\begin{titlepage}\centering\vspace*{2cm}",
         r"\includegraphics[width=0.4\textwidth]{logo_soba.png}\par\vspace{2cm}",
         r"{\Huge \textbf{SOBA Project}\par}\vspace{1cm}",
-        r"{\Large \textbf{Technical documentation for the Sentinel-1 IW $\times$ SWOT KaRIn "
-        r"co-aligned catalogue}\par}\vspace{2cm}",
+        r"{\Large \textbf{Technical documentation for the Sentinel-1 IW $\times$ "
+        + _tex(profile["title_tex"]) + r" co-aligned catalogue}\par}\vspace{2cm}",
         r"\textbf{Work Package 3: Datasets Preparation}\\\vspace{0.5cm}",
-        r"\begin{minipage}{0.85\textwidth}\textbf{Scope:} " + _tex(SCOPE) + r"\end{minipage}",
+        r"\begin{minipage}{0.85\textwidth}\textbf{Scope:} " + _tex(profile["scope"])
+        + r"\end{minipage}",
         r"\vfill\begin{tabular}{ll}",
         rf"\textbf{{Catalogue version}} & {_tex(version)} \\",
         rf"\textbf{{Date}} & {_tex(production_date)} \\",
@@ -406,11 +526,12 @@ def build_latex(collected, figures, *, version, production_date, image_dir_name)
         r"\end{tabular}\vspace{1cm}\end{titlepage}",
         r"\tableofcontents\newpage",
         r"\section{Overview}",
-        _tex(SCOPE) + " " + _tex(
-            f"{len(files)} Parquet files, {total:,} rows, SWOT releases {', '.join(releases)}."),
+        _tex(profile["scope"]) + " " + _tex(
+            f"{len(files)} Parquet files, {total:,} rows, {profile['sections']} "
+            f"{', '.join(releases)}."),
         r"\subsection{How the catalogue is produced}",
         r"\begin{itemize}",
-        *[r"\item " + _tex(item) for item in PRODUCTION],
+        *[r"\item " + _tex(item) for item in profile["production"]],
         r"\end{itemize}",
         r"\subsection{Files}",
         r"{\footnotesize\begin{longtable}{L{11.2cm}rr}",
@@ -439,10 +560,17 @@ def build_latex(collected, figures, *, version, production_date, image_dir_name)
         r"\paragraph{Incidence angles out of band.} The s1-geometry estimates are implausible "
         r"for a small share of rows, mostly coarse estimates around 76$^\circ$S. Their values "
         r"are kept and flagged by \texttt{sar\_incidence\_out\_of\_band}; the curation decides.",
+        r"\section{Reference missions}",
+        r"{\footnotesize\begin{longtable}{L{2.5cm}L{7.0cm}rr}",
+        r"\toprule \textbf{Section} & \textbf{Mission} & \textbf{Rows} & \textbf{\%} \\ "
+        r"\midrule \endhead",
+        *[rf"{_tex(r)} & {_tex(src)} & {n:,} & {pct:.1f} \\"
+          for r, src, n, pct in source_table(collected)],
+        r"\bottomrule\end{longtable}}",
     ]
     for release in releases:
         lines += [
-            rf"\section{{SWOT release {release}}}",
+            r"\section{" + _tex(profile["section_title"](release)) + "}",
             r"\begin{figure}[H]\centering\includegraphics[width=\textwidth]{"
             + figures[f"map_{release}"].name + r"}\caption{" + release
             + r": rows per 2$^\circ$ cell.}\end{figure}",
@@ -492,19 +620,21 @@ def _img(path) -> str:
 
 def build_html(collected, figures, *, version, production_date, pdf_name=None) -> str:
     esc = html.escape
+    profile = PROFILES[collected["family"]]
     files = collected["files"]
     releases = sorted(collected["releases"])
     total = sum(f["rows"] for f in files)
     parts = [
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width,initial-scale=1'>",
-        f"<title>SOBA IW SWOT catalogue {esc(version)}</title><style>{HTML_STYLE}</style>",
+        f"<title>SOBA IW {esc(profile['stem'].split('_IW_')[1].split('_')[0])} catalogue "
+        f"{esc(version)}</title><style>{HTML_STYLE}</style>",
         "</head><body><main>",
-        "<h1>Sentinel-1 IW &times; SWOT KaRIn co-aligned catalogue</h1>",
+        f"<h1>Sentinel-1 IW &times; {esc(profile['title'])} co-aligned catalogue</h1>",
         f"<p class='muted'>version {esc(version)} &middot; production {esc(production_date)}"
         f" &middot; report {date.today().isoformat()}"
         + (f" &middot; <a href='{esc(pdf_name)}'>PDF</a>" if pdf_name else "") + "</p>",
-        f"<p>{esc(SCOPE)}</p>",
+        f"<p>{esc(profile['scope'])}</p>",
         "<div class='cards'>",
         f"<div class='card'><b>{total:,}</b>rows</div>",
         f"<div class='card'><b>{len(files)}</b>Parquet files</div>",
@@ -512,7 +642,7 @@ def build_html(collected, figures, *, version, production_date, pdf_name=None) -
           f"rows {esc(r)}</div>" for r in releases],
         "</div>",
         "<h2>How the catalogue is produced</h2><ul>",
-        *[f"<li>{esc(item)}</li>" for item in PRODUCTION],
+        *[f"<li>{esc(item)}</li>" for item in profile["production"]],
         "</ul><h2>Files</h2><div class='table'><table><tr><th>File</th><th>Rows</th>"
         "<th>MB</th></tr>",
         *[f"<tr><td><code>{esc(f['name'])}</code></td><td class='n'>{f['rows']:,}</td>"
@@ -524,10 +654,14 @@ def build_html(collected, figures, *, version, production_date, pdf_name=None) -
             f"<td class='n'>{cells[r][0]:,}" + ("" if flag == "rows" else
                                                  f" ({cells[r][1]:.1f}%)") + "</td>"
             for r in releases) + "</tr>" for flag, desc, cells in flag_table(collected)],
+        "</table></div><h2>Reference missions</h2><div class='table'><table><tr>"
+        "<th>Section</th><th>Mission</th><th>Rows</th><th>%</th></tr>",
+        *[f"<tr><td>{esc(r)}</td><td>{esc(src)}</td><td class='n'>{n:,}</td>"
+          f"<td class='n'>{pct:.1f}</td></tr>" for r, src, n, pct in source_table(collected)],
         "</table></div>",
     ]
     for release in releases:
-        parts += [f"<h2>SWOT release {esc(release)}</h2>",
+        parts += [f"<h2>{esc(profile['section_title'](release))}</h2>",
                   *[_img(figures[f"{kind}_{release}"]) for kind in ("map", "monthly", "hist")]]
     parts += [
         "<h2>Columns</h2><div class='table'><table><tr><th>Column</th><th>Type</th>"
@@ -554,10 +688,11 @@ def _jsonable(collected) -> dict:
             "monthly": {s: dict(m) for s, m in agg["monthly"].items()},
             "hist": {k: v.tolist() for k, v in agg["hist"].items()},
             "hist_out_of_band": agg["hist_out_of_band"].tolist(),
+            "sources": dict(agg["sources"]),
         }
     files = [{k: v for k, v in f.items() if k not in {"attrs", "types"}}
              for f in collected["files"]]
-    return {"files": files, "releases": releases}
+    return {"family": collected["family"], "files": files, "releases": releases}
 
 
 def build_report(paths, output_dir, *, version, production_date, compile_report=True,
@@ -566,10 +701,11 @@ def build_report(paths, output_dir, *, version, production_date, compile_report=
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     collected = collect(paths)
-    image_dir = output_dir / f"images_{DOCUMENT_STEM}"
+    stem = PROFILES[collected["family"]]["stem"]
+    image_dir = output_dir / f"images_{stem}"
     figures = plot_figures(collected, image_dir)
     stage_latex_assets(ASSET_DIR / "latex", output_dir)
-    stem = f"{DOCUMENT_STEM}_{version}"
+    stem = f"{stem}_{version}"
     tex_path = output_dir / f"{stem}.tex"
     tex_path.write_text(build_latex(collected, figures, version=version,
                                     production_date=production_date,
@@ -591,7 +727,8 @@ def build_report(paths, output_dir, *, version, production_date, compile_report=
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("catalogues", nargs="+", type=Path,
-                        help="IW SWOT catalogue Parquet files or directories holding them")
+                        help="IW catalogue Parquet files (SWOT or altimeters, one family) "
+                             "or directories holding them")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--version", required=True, help="catalogue version, e.g. 0.1")
     parser.add_argument("--production-date", default=date.today().strftime("%Y%m%d"))
