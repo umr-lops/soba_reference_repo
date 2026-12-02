@@ -62,3 +62,58 @@ def test_build_report_without_pdf(catalogues, tmp_path):
         {"map_D2.png", "monthly_D2.png", "hist_D2.png"}
     summary = json.loads((out / "iw_catalogue_report.json").read_text())
     assert summary["releases"]["D2"]["flags"]["rows"] == 4
+
+
+@pytest.fixture
+def alti_catalogues(tmp_path):
+    from test_coalign_iw import CCI_POINT, CMEMS_POINT
+
+    paths = []
+    for name, label, fields in (("cci", "ESACCI_SEASTATE_L2P_V5", CCI_POINT),
+                                ("cmems", "CMEMS_WAV_L3_ALTI_VAVH", CMEMS_POINT)):
+        collection = tmp_path / "alti" / name
+        write_day(collection, "2026-11-22", [
+            item(GRD, [point(1.0, 2.0, **fields), point(3.0, 4.0, **fields)]),
+        ], label=label)
+        built, _ = build_catalogues([collection], "2026-11-22", "2026-11-22",
+                                    tmp_path / f"out_{name}", production="20261202",
+                                    mode=iw.IW())
+        paths += built
+    return paths
+
+
+def test_describe_file_altimeters():
+    info = report.describe_file(
+        "S1A_coaligned_catalogue_IW_20141003_20251231_20261203_DV_CCI-SEA-STATE-ALTI-L2-V5_0.1"
+        ".parquet")
+    assert (info["family"], info["section"], info["pol"]) == ("alti", "CCI", "DV")
+    info = report.describe_file(
+        "S1D_coaligned_catalogue_IW_20251121_20261201_20261203_SH_CMEMS-WAV-L3-ALTI-TAC_0.1"
+        ".parquet")
+    assert (info["family"], info["section"]) == ("alti", "CMEMS")
+
+
+def test_altimeter_report(alti_catalogues, tmp_path):
+    out = tmp_path / "report_alti"
+    result = report.build_report(alti_catalogues, out, version="0.1",
+                                 production_date="20261203", compile_report=False)
+    assert result["tex"].name == "S1_catalogue_IW_ALTI_0.1.tex"
+    tex, page = result["tex"].read_text(), result["html"].read_text()
+    assert "altimeters (ESA CCI Sea State v5, CMEMS L3)" in tex
+    assert r"\section{ESA CCI Sea State v5 L2P (CCI-SEA-STATE-ALTI-L2-V5)}" in tex
+    assert "Reference missions" in page and "SWOT release" not in page
+    assert {p.name for p in result["figures"].values()} == {
+        f"{kind}_{s}.png" for kind in ("map", "monthly", "hist") for s in ("CCI", "CMEMS")}
+    summary = json.loads((out / "iw_catalogue_report.json").read_text())
+    assert summary["family"] == "alti"
+    cci, cmems = summary["releases"]["CCI"], summary["releases"]["CMEMS"]
+    assert cci["flags"]["quality_good"] == 2 and cmems["flags"].get("quality_good", 0) == 0
+    assert cci["sources"] == {"SWOT KaRIn": 2}  # the synthetic items keep the SWOT source name
+    columns = {name: desc for name, _, _, desc in report.column_table(report.collect(
+        alti_catalogues))}
+    assert columns["swh_alti"].startswith("Altimeter significant wave height")
+
+
+def test_one_report_takes_one_family(catalogues, alti_catalogues, tmp_path):
+    with pytest.raises(ValueError, match="one catalogue family"):
+        report.collect([*catalogues, *alti_catalogues])
