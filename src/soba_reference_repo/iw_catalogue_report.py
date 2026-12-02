@@ -304,10 +304,10 @@ def plot_figures(collected, out_dir) -> dict:
         fig, axes = plt.subplots(2, 3, figsize=(11, 6))
         for ax, (name, (label, low, high, step)) in zip(axes.flat, HISTOGRAMS.items()):
             edges = np.linspace(low, high, len(agg["hist"][name]) + 1)
-            ax.stairs(agg["hist"][name], edges, fill=True, color="#2a626d", alpha=0.8,
+            ax.stairs(agg["hist"][name], edges, fill=True, baseline=0.8, color="#2a626d", alpha=0.8,
                       label="all rows")
             if name == "sar_incidence_angle" and agg["hist_out_of_band"].any():
-                ax.stairs(agg["hist_out_of_band"], edges, fill=True, color="#d68737",
+                ax.stairs(agg["hist_out_of_band"], edges, fill=True, baseline=0.8, color="#d68737",
                           label="out of band")
                 ax.legend(fontsize=7)
             if agg["hist"][name].any():
