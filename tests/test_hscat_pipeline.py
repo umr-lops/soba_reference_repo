@@ -472,7 +472,9 @@ def test_hscat_run_applies_recipe_wind_and_quality_filters(tmp_path, capsys):
         assert validate_main([
             "--type", role, "--file", output_path, "--reference", "scat"
         ]) == 0
-        assert "Selected SCAT reference variable is present" in capsys.readouterr().out
+        expected = ("Reference parameter absent from the target" if role == "target"
+                    else "Selected SCAT reference variable is present")
+        assert expected in capsys.readouterr().out
 
 
 def test_hscat_preflight_requires_ecmwf_wind_speed(tmp_path):
