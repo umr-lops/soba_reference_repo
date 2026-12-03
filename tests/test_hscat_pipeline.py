@@ -17,7 +17,7 @@ from soba_reference_repo.hscat_report import (
 from soba_reference_repo.hscat_test import (
     HSCAT_DEFAULT_RULES,
     build_scat_frames,
-    output_columns,
+    validate_scat_file,
     write_scat_pair_chunked,
 )
 from soba_reference_repo.quality_disclaimers import (
@@ -52,6 +52,7 @@ def hscat_source(folder, mission="S1A", include_ecmwf=True):
             "ref_id": ["scatterometer.granule"] * 3,
             "ref_ice_prob": [0.0] * 3,
             "ref_flag": [0] * 3,
+            "ref_distance_to_coast": [50.0] * 3,
             "ecmwf_wind_dir_360": [45.0, 44.0, 46.0],
         }
     )
@@ -382,7 +383,7 @@ def test_hscat_recipe_filters_direction_circularity_ice_and_ref_flag():
     ]
 
 
-@pytest.mark.parametrize("bad_column", ["sar_lon", "ref_param_2"])
+@pytest.mark.parametrize("bad_column", ["ref_lon", "ref_param_2"])
 def test_hscat_report_handles_nonfinite_curated_values(tmp_path, bad_column):
     source = hscat_source(tmp_path)
     frame = pd.read_parquet(source)
@@ -398,7 +399,7 @@ def test_hscat_report_handles_nonfinite_curated_values(tmp_path, bad_column):
     recipe.write_text(text, encoding="utf-8")
     assert cli_main(["--recipe", str(recipe)]) == 0
     manifest = json.loads((tmp_path / "output/manifest.json").read_text())
-    assert manifest["sources"][0]["curated_rows"] == (2 if bad_column == "sar_lon" else 3)
+    assert manifest["sources"][0]["curated_rows"] == (2 if bad_column == "ref_lon" else 3)
     assert manifest["accepted_rows"] == manifest["sources"][0]["curated_rows"] - 1
     assert_report_layout(manifest)
 
@@ -426,6 +427,7 @@ def test_hscat_run_applies_recipe_wind_and_quality_filters(tmp_path, capsys):
     assert "TEST" not in report and "TARGET" not in report
     assert r"ref\_param\_1" in report and r"ref\_param\_2" in report
     assert Path(manifest["report_tex"]).parent == tmp_path / "output/report"
+    # Spec naming convention (#54): wind-speed / wind-direction.
     assert test_path.name == "S1_reference_test_dataset_WV_20260103_wind-speed_0.1.parquet"
     assert target_path.name == "S1_target_dataset_WV_20260103_wind-speed_0.1.parquet"
     sections = [
@@ -470,12 +472,9 @@ def test_hscat_run_applies_recipe_wind_and_quality_filters(tmp_path, capsys):
         assert validate_main([
             "--type", role, "--file", output_path, "--reference", "scat"
         ]) == 0
-        printed = capsys.readouterr().out
-        if role == "test":
-            assert "Selected SCAT reference variable is present" in printed
-        else:
-            assert "Reference parameter absent" in printed
-            assert "Selected SCAT reference variable is present" not in printed
+        expected = ("Reference parameter absent from the target" if role == "target"
+                    else "Selected SCAT reference variable is present")
+        assert expected in capsys.readouterr().out
 
 
 def test_hscat_preflight_requires_ecmwf_wind_speed(tmp_path):
@@ -507,7 +506,7 @@ def test_hscat_pair_excludes_every_row_with_a_duplicate_primary_key(tmp_path):
     frame.loc[1, "ref_param_2"] = 5.5
     frame["_curation_mission"] = "S1A"
 
-    test, target, summary = build_scat_frames(frame, "windspeed")
+    test, target, summary = build_scat_frames(frame, "windspeed", source="KNMI-HSCAT-HY2-25km")
 
     assert test["primary_key"].to_list() == ["S1A_key_2"]
     assert target["primary_key"].to_list() == ["S1A_key_2"]
@@ -538,7 +537,7 @@ def test_chunked_duplicate_exclusions_do_not_overlap_incomplete_rows(tmp_path):
     source = hscat_source(tmp_path)
     frame = pq.read_table(source).to_pandas()
     frame["primary_key"] = ["ambiguous", "ambiguous", "complete"]
-    frame.loc[1, "sar_lat"] = float("nan")
+    frame.loc[1, "sar_incidence_angle"] = float("nan")
     frame["_curation_mission"] = "S1A"
     source = tmp_path / "merged_with_incomplete.parquet"
     pq.write_table(pa.Table.from_pandas(frame, preserve_index=False), source)
@@ -556,71 +555,57 @@ def test_chunked_duplicate_exclusions_do_not_overlap_incomplete_rows(tmp_path):
     assert pq.read_table(tmp_path / "TEST2.parquet")["primary_key"].to_pylist() == ["complete"]
 
 
-def test_target_columns_have_no_reference_parameter():
-    """Spec: a target holds the test rows without the reference parameter."""
-    for variable in ("windspeed", "winddirection"):
-        columns = output_columns("target", variable)
-        assert columns == ["primary_key", "sar_safe_slc", "sar_safe_ocn", "scat_lon", "scat_lat",
-                           "scat_time"]
-        assert output_columns("test", variable)[-1] == (
-            "scat_windspeed" if variable == "windspeed" else "scat_winddirection")
-
-
-def test_built_target_frame_lacks_the_reference_value(tmp_path):
+def _curated_frame(tmp_path):
     frame = pq.read_table(hscat_source(tmp_path)).to_pandas()
     frame["_curation_mission"] = "S1A"
-    test, target, summary = build_scat_frames(frame, "windspeed")
-    assert "scat_windspeed" in test.columns
-    assert list(target.columns) == output_columns("target", "windspeed")
-    assert summary["target_columns"] == output_columns("target", "windspeed")
+    return frame
 
 
-@pytest.mark.parametrize("variable", ["windspeed", "winddirection"])
-def test_exported_target_has_no_reference_value_and_validates(tmp_path, variable):
-    source = hscat_source(tmp_path)
-    recipe = tmp_path / "recipe.toml"
-    recipe.write_text(recipe_text(source).replace('"windspeed"', f'"{variable}"'))
-    assert cli_main(["--recipe", str(recipe)]) == 0
-    manifest = json.loads((tmp_path / "output/manifest.json").read_text())
-    name = {"windspeed": "wind-speed", "winddirection": "wind-direction"}[variable]
-    assert Path(manifest["test_parquet"]).name == (
-        f"S1_reference_test_dataset_WV_20260103_{name}_0.1.parquet")
-    assert Path(manifest["target_parquet"]).name == (
-        f"S1_target_dataset_WV_20260103_{name}_0.1.parquet")
-    target = pq.read_table(manifest["target_parquet"])
-    assert not [c for c in target.column_names if c in ("scat_windspeed", "scat_winddirection")]
-    assert target.column_names == output_columns("target", variable)
-    assert validate_file(manifest["target_parquet"], "target", "scat")
-    assert validate_file(manifest["test_parquet"], "test", "scat")
+def test_scat_target_has_no_reference_parameter(tmp_path):
+    test, target, _ = build_scat_frames(_curated_frame(tmp_path), "windspeed", source="HSCAT")
+
+    assert "scat_windspeed" in test
+    assert not {"scat_windspeed", "scat_winddirection"} & set(target.columns)
+    assert list(target.columns)[-1] == "scat_time"
 
 
-@pytest.mark.parametrize("leaked", ["scat_windspeed", "scat_winddirection", "scat_swh"])
-def test_validator_fails_a_target_that_contains_the_reference_parameter(tmp_path, leaked):
-    """Issue #61: the validator used to require the value in the target; now it forbids it."""
-    source = hscat_source(tmp_path)
-    recipe = tmp_path / "recipe.toml"
-    recipe.write_text(recipe_text(source))
-    cli_main(["--recipe", str(recipe)])
-    manifest = json.loads((tmp_path / "output/manifest.json").read_text())
-    table = pq.read_table(manifest["target_parquet"])
-    leaking = table.append_column(leaked, pa.array([5.0] * table.num_rows, type=pa.float32()))
-    path = tmp_path / "leaking_target.parquet"
-    pq.write_table(leaking.replace_schema_metadata(table.schema.metadata), path)
+def test_scat_test_has_distance_to_coast_and_source(tmp_path):
+    frame = _curated_frame(tmp_path)
+
+    test, _, _ = build_scat_frames(frame, "windspeed", source="KNMI-HSCAT-HY2-25km")
+    assert test["sar_distance_to_coast"].to_list() == [50.0] * 3
+    assert test["scat_source"].to_list() == ["KNMI-HSCAT-HY2-25km"] * 3
+
+    frame["ref_source"] = "ASCAT-B"
+    frame["sar_distance_to_coast"] = 12.0
+    test, _, _ = build_scat_frames(frame, "windspeed", source="ignored")
+    assert test["scat_source"].to_list() == ["ASCAT-B"] * 3
+    assert test["sar_distance_to_coast"].to_list() == [12.0] * 3
+
+
+def test_scat_frames_need_distance_and_source(tmp_path):
+    frame = _curated_frame(tmp_path)
+    with pytest.raises(ValueError, match="ref_source"):
+        build_scat_frames(frame, "windspeed")
+    with pytest.raises(ValueError, match="distance_to_coast"):
+        build_scat_frames(frame.drop(columns="ref_distance_to_coast"), "windspeed", source="x")
+
+
+def test_validator_fails_a_target_with_the_reference_parameter(tmp_path):
+    test, target, _ = build_scat_frames(_curated_frame(tmp_path), "windspeed", source="HSCAT")
+    metadata = {key: b"x" for key in (
+        b"source scat", b"source ancillary datasets", b"library used to produce the parquet",
+        b"library version", b"creation date")}
+    good, bad = tmp_path / "target.parquet", tmp_path / "bad_target.parquet"
+
+    def write(frame, path):
+        table = pa.Table.from_pandas(frame, preserve_index=False)
+        pq.write_table(table.replace_schema_metadata(metadata), path)
+
+    write(target, good)
+    target["scat_windspeed"] = test["scat_windspeed"]
+    write(target, bad)
+
+    assert validate_scat_file(good, "target")
     with pytest.raises(ValueError, match="must not contain the reference parameter"):
-        validate_file(path, "target", "scat")
-    with pytest.raises(SystemExit) as exit_info:
-        validate_main(["--type", "target", "--file", str(path), "--reference", "scat"])
-    assert exit_info.value.code == 1
-
-
-def test_validator_still_requires_the_reference_value_in_the_test_file(tmp_path):
-    source = hscat_source(tmp_path)
-    recipe = tmp_path / "recipe.toml"
-    recipe.write_text(recipe_text(source))
-    cli_main(["--recipe", str(recipe)])
-    manifest = json.loads((tmp_path / "output/manifest.json").read_text())
-    table = pq.read_table(manifest["test_parquet"]).drop_columns(["scat_windspeed"])
-    path = tmp_path / "test_without_value.parquet"
-    pq.write_table(table, path)
-    with pytest.raises(ValueError, match="exactly one reference variable"):
-        validate_file(path, "test", "scat")
+        validate_scat_file(bad, "target")

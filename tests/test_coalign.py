@@ -5,11 +5,11 @@ import pytest
 from coalign_fixtures import OCN, SLC, make_archive, make_item, point, write_day
 
 from soba_reference_repo.coalign.catalogue import (
-    build_catalogues, catalogue_name, check_catalogue, collect,
+    build_catalogues, catalogue_name, collect,
 )
 from soba_reference_repo.coalign.products import REFERENCES, product_name, reference_for
-from soba_reference_repo.coalign.rows import columns, item_rows
-from soba_reference_repo.coalign.sar import centroid, slc_safe_dir
+from soba_reference_repo.coalign.wv import check_catalogue, columns, item_rows, slc_safe_dir
+from soba_reference_repo.coalign.sar import centroid
 from soba_reference_repo.coalign.stac import find_days
 from soba_reference_repo.dataset_validator import validate_dataset
 
@@ -21,6 +21,28 @@ def test_find_days_reads_both_layouts_and_skips_replaced(tmp_path):
     write_day(tmp_path / "alti" / "cmems", "2026-09-05", [])
     days = find_days(tmp_path / "alti" / "cmems", "2026-08-30", "2026-08-31")
     assert [d.name for d in days] == ["2026-08-30", "2026-08-31"]
+
+
+def test_find_days_reads_the_common_layout_and_prefers_it(tmp_path):
+    """<collection>/<day>/<product_type>/<mode>/ (soba_matchups production layout)."""
+    swot = tmp_path / "swot" / "d2"
+    write_day(swot / "2026-11-19" / "ocn", "wv", [])          # -> swot/d2/2026-11-19/ocn/wv
+    write_day(swot / "2026-11-19" / "ocn", "iw", [])          # another mode: not a WV run
+    write_day(swot / "2026-11-20" / "slc", "wv", [])          # another product type
+    write_day(swot / "2026-11-21" / "ocn", "wv", [])
+    write_day(swot, "2026-11-21", [])                         # old layout, same day: common wins
+    write_day(swot, "2026-11-22", [])                         # old layout only
+    days = find_days(swot, "2026-11-19", "2026-11-22")
+    assert [d.relative_to(swot).as_posix() for d in days] == [
+        "2026-11-19/ocn/wv", "2026-11-21/ocn/wv", "2026-11-22"]
+    assert [d.relative_to(swot).as_posix()
+            for d in find_days(swot, "2026-11-19", "2026-11-22", run=("ocn", "iw"),
+                               legacy=False)] == ["2026-11-19/ocn/iw"]
+
+
+def test_wv_catalogue_has_no_sar_position_columns():
+    """Spec 1.5.0: sar_lat / sar_lon are not part of the datasets any more."""
+    assert "sar_lat" not in columns(["swh_alti"]) and "sar_lon" not in columns(["swh_alti"])
 
 
 def test_slc_twin_found_by_acquisition_not_crc(tmp_path):
@@ -95,13 +117,14 @@ def test_ref_params_are_named_per_dataset_and_only_what_is_needed():
     assert reference_for("CMEMS_WAV_L3_ALTI_VAVH").params == (("swh_alti", "VAVH"),)
 
 
-def test_altimeter_has_no_flag_and_swot_is_named_by_version():
+def test_altimeter_has_no_flag_and_swot_is_named_by_release():
+    """Spec 1.5.0 (#53): PODAAC-SWOT-KARIN-L2-WINDWAVE-<release>, whatever the processing."""
     assert reference_for("CMEMS_WAV_L3_ALTI_VAVH").flag is None
-    swot = reference_for("PODAAC_SWOT_KARIN_L2_WINDWAVE_D0")
-    assert product_name(swot, "PID0_01") == "SWOT-KARIN-L2-WINDWAVE-PID0"
-    assert product_name(swot, "PGD0_02") == "SWOT-KARIN-L2-WINDWAVE-PGD0"
-    with pytest.raises(ValueError, match="SWOT file"):
-        product_name(swot, "XYZ_01")
+    d0 = reference_for("PODAAC_SWOT_KARIN_L2_WINDWAVE_D0")
+    assert product_name(d0, "PID0_01") == product_name(d0, "PGD0_02") == (
+        "PODAAC-SWOT-KARIN-L2-WINDWAVE-D0")
+    d2 = reference_for("PODAAC_SWOT_KARIN_L2_WINDWAVE_D2")
+    assert product_name(d2, "PID2_01") == "PODAAC-SWOT-KARIN-L2-WINDWAVE-D2"
     with pytest.raises(ValueError, match="no catalogue mapping"):
         reference_for("NOT_A_PRODUCT")
 

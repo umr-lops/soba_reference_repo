@@ -25,6 +25,8 @@ dependencies = [
 
 [project.optional-dependencies]
 challenger = ["netCDF4"]
+# IW catalogues: OCN / SLC twins of each GRD from the CDSE daily metadata Parquets.
+iw = ["cdsodatacli>=2026.11.27"]
 docs = ["sphinx", "furo", "myst-parser"]
 
 [project.scripts]
@@ -32,6 +34,7 @@ soba_create_test_dataset = "soba_reference_repo.create_test_dataset:main"
 soba_reference_repo = "soba_reference_repo.create_test_dataset:main"
 soba_curate_dataset = "soba_reference_repo.curate_dataset:main"
 soba_catalogue_report = "soba_reference_repo.catalogue_report:main"
+soba_iw_catalogue_report = "soba_reference_repo.iw_catalogue_report:main"
 soba_html_report = "soba_reference_repo.html_report:main"
 soba_validate_parquets = "soba_reference_repo.validator:main"
 soba_build_coalign = "soba_reference_repo.coalign.recipe:main"
