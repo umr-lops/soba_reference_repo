@@ -1,5 +1,5 @@
 Bootstrap: docker
-From: python:3.11-slim
+From: condaforge/miniforge3:latest
 
 # Build from a checkout of this repository:
 #
@@ -11,6 +11,10 @@ From: python:3.11-slim
 #
 # The package is installed in editable mode; bundled report assets live in the package wheel
 # or, in this checkout, under the repository assets directory.
+#
+# netCDF4 comes from conda-forge, not pip: the Bremen sea ice files are HDF4, which only the
+# conda-forge libnetcdf reads (the pip wheel fails with "NetCDF: Attempt to use feature that was
+# not turned on when netCDF was built").
 
 %files
     pyproject.toml /opt/soba_reference_repo/pyproject.toml
@@ -32,9 +36,14 @@ From: python:3.11-slim
         lmodern
     rm -rf /var/lib/apt/lists/*
 
-    python -m pip install --no-cache-dir -e '/opt/soba_reference_repo[challenger]'
+    # a separate environment: the base one runs conda and is not downgraded in place
+    conda create -y -n soba -c conda-forge --override-channels python=3.11 netcdf4
+    conda clean -y -a
+    # netCDF4 is already there: pip keeps the conda build
+    /opt/conda/envs/soba/bin/python -m pip install --no-cache-dir -e '/opt/soba_reference_repo[challenger]'
 
 %environment
+    export PATH=/opt/conda/envs/soba/bin:$PATH
     export MPLBACKEND=Agg
     export PYTHONUNBUFFERED=1
 
