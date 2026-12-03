@@ -36,13 +36,14 @@ From: condaforge/miniforge3:latest
         lmodern
     rm -rf /var/lib/apt/lists/*
 
-    conda install -y -n base -c conda-forge --override-channels python=3.11 netcdf4
+    # a separate environment: the base one runs conda and is not downgraded in place
+    conda create -y -n soba -c conda-forge --override-channels python=3.11 netcdf4
     conda clean -y -a
     # netCDF4 is already there: pip keeps the conda build
-    python -m pip install --no-cache-dir -e '/opt/soba_reference_repo[challenger]'
+    /opt/conda/envs/soba/bin/python -m pip install --no-cache-dir -e '/opt/soba_reference_repo[challenger]'
 
 %environment
-    export PATH=/opt/conda/bin:$PATH
+    export PATH=/opt/conda/envs/soba/bin:$PATH
     export MPLBACKEND=Agg
     export PYTHONUNBUFFERED=1
 
