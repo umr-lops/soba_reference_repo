@@ -39,6 +39,11 @@ REFERENCES = {
     "ESACCI_SEASTATE_L2P_V5": Reference(
         "CCI-SEA-STATE-ALTI-L2-V5", (("swh_alti", "swh"),), "swh_quality_level",
     ),
+    # C3S wave L2P interim: the CCI Sea State files of the C3S service, same variables.
+    # The name is not in the spec yet.
+    "C3S_WAVE_L2P_INTERIM": Reference(
+        "C3S-WAVE-L2P-INTERIM", (("swh_alti", "swh"),), "swh_quality_level",
+    ),
     # Spec 1.5.0: the SWOT name carries the release of the run (D0, D2), as the matchups do.
     "PODAAC_SWOT_KARIN_L2_WINDWAVE_D0": Reference(
         "PODAAC-SWOT-KARIN-L2-WINDWAVE-D0", (("swh_swot", "swh_karin"),), "swh_karin_qual",

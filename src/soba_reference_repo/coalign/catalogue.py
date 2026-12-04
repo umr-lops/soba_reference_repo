@@ -182,7 +182,9 @@ class _Sink:
 
 
 # The reference kind of the ``source <kind>`` global attribute, from the product name's start.
-REFERENCE_KIND = {"KNMI": "scat", "CMEM": "alti", "CCI-": "alti", "SWOT": "swot", "PODA": "swot"}
+REFERENCE_KIND = {
+    "KNMI": "scat", "CMEM": "alti", "CCI-": "alti", "C3S-": "alti", "SWOT": "swot", "PODA": "swot",
+}
 
 
 def _global_attributes(ref_sources, key, ancillary, production) -> dict:

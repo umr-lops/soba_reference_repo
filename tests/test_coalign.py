@@ -113,6 +113,7 @@ def test_ref_params_are_named_per_dataset_and_only_what_is_needed():
             assert columns_ == ["windspeed_scat", "winddirection_scat"], product
     assert names["CMEMS_WAV_L3_ALTI_VAVH"] == ["swh_alti"]
     assert names["ESACCI_SEASTATE_L2P_V5"] == ["swh_alti"]
+    assert names["C3S_WAVE_L2P_INTERIM"] == ["swh_alti"]
     assert names["PODAAC_SWOT_KARIN_L2_WINDWAVE_D0"] == ["swh_swot"]
     assert reference_for("CMEMS_WAV_L3_ALTI_VAVH").params == (("swh_alti", "VAVH"),)
 
