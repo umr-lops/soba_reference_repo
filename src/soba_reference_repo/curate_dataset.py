@@ -1,8 +1,12 @@
 """Curation-only export of coaligned catalogues (catalogue -> curated).
 
 Applies each catalogue's recipe rules and saves one Curated Parquet per source
-under ``curated/`` plus a ``manifest.json``. There is no TEST/TARGET pairing
-and no report: the curated-to-TEST step is out of scope of this entry point.
+under ``curated/`` plus a ``manifest.json``. There is no TEST/TARGET pairing: the
+curated-to-TEST step is out of scope of this entry point.
+
+WV recipes take altimeter catalogues. IW recipes (``mode = "IW"``) take the IW SWOT KaRIn or
+altimeter catalogues of ``coalign/iw.py``; they are curated batch by batch and their report is
+the IW one (``iw_catalogue_report``, curated variant, with the rule cascade).
 """
 
 from __future__ import annotations
@@ -23,7 +27,8 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
     """
     recipe_path = Path(recipe_path).resolve()
     recipe = read_recipe(recipe_path)
-    if recipe["reference"] != "altimeter":
+    iw = recipe["mode"] == "IW"
+    if not iw and recipe["reference"] != "altimeter":
         raise ValueError(
             f"curation-only recipes require reference = 'altimeter', "
             f"got {recipe['reference']!r}"
@@ -36,6 +41,7 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
         "recipe_path": str(recipe_path),
         "dataset_version": recipe["version"],
         "production_date": recipe["production_date"],
+        "batched": iw,
     }
     if recipe.get("quality_disclaimers"):
         from .quality_disclaimers import load_flagged_safe_basenames
@@ -50,7 +56,9 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
 
     root.mkdir(parents=True)
     shutil.copyfile(recipe_path, root / "recipe.toml")
-    manifest = {"status": "running", "reference": "altimeter", "mode": "WV", "sources": []}
+    manifest = {"status": "running", "reference": recipe["reference"], "mode": recipe["mode"],
+                "version": recipe["version"], "production_date": recipe["production_date"],
+                "sources": []}
     try:
         for item in catalogues:
             target = root / "curated" / item["mission"] / item["curated_name"]
@@ -61,7 +69,11 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
             # SOBA naming convention: the curated startdate/stopdate are the first/last
             # SAR dates actually kept (e.g. S1A starts 2024-11-25 after `sar_start`),
             # not the source catalogue's coverage. Rename to the real range.
-            if info["sar_bounds"] is not None:
+            if iw and info["curated_rows"] == 0:
+                # IW: a catalogue with no row left gives no curated file (listed in the manifest).
+                target.unlink()
+                target = None
+            elif info["sar_bounds"] is not None:
                 final_name = curated_filename(
                     item["path"], recipe["production_date"], recipe["version"],
                     override_dates=info["sar_bounds"],
@@ -71,8 +83,9 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
                 item["curated_name"] = target.name
             manifest["sources"].append({
                 "mission": item["mission"],
+                "rules": item["resolved_rules"],
                 "path": str(item["path"]),
-                "curated_path": str(target),
+                "curated_path": str(target) if target is not None else None,
                 "input_rows": info["input_rows"],
                 "curated_rows": info["curated_rows"],
                 "steps": info["steps"],
@@ -88,8 +101,24 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
     print(f"curated rows: {total_out:,} of {total_in:,}")
     for source in manifest["sources"]:
         print(f"  {source['mission']}: {source['curated_rows']:,}/{source['input_rows']:,} "
-              f"-> {Path(source['curated_path']).name}")
-    if recipe.get("report", False):
+              f"-> {Path(source['curated_path']).name if source['curated_path'] else 'no file'}")
+    kept_paths = [Path(source["curated_path"]) for source in manifest["sources"]
+                  if source["curated_path"]]
+    if recipe.get("report", False) and iw and not kept_paths:
+        print("no curated file (no row kept): no report")
+    elif recipe.get("report", False) and iw:
+        from .iw_catalogue_report import build_report
+
+        if compile_report is None:
+            compile_report = recipe.get("compile", False)
+        report = build_report(
+            kept_paths, root / "report",
+            version=recipe["version"], production_date=recipe["production_date"],
+            compile_report=compile_report, curation=manifest)
+        for key in ("tex", "pdf", "html"):
+            if report[key]:
+                print(f"{key.upper():7s}{report[key]}")
+    elif recipe.get("report", False):
         from .alti_report import build_alti_run_report
 
         if compile_report is None:
@@ -121,6 +150,20 @@ def main(argv=None) -> int:
     if args.recipe is not None:
         return run_curate_recipe(args.recipe, compile_report=False if args.no_compile else None,
                                  html=args.html, previous_run=args.previous_run)
+    manifest_path = Path(args.run_dir) / "manifest.json"
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
+    if manifest.get("mode") == "IW":
+        from .iw_catalogue_report import build_report
+
+        result = build_report(
+            [Path(source["curated_path"]) for source in manifest["sources"]
+             if source["curated_path"]], Path(args.run_dir) / "report", version=manifest["version"],
+            production_date=manifest["production_date"],
+            compile_report=not args.no_compile, curation=manifest)
+        for key in ("tex", "pdf", "html"):
+            if result[key]:
+                print(f"{key.upper():7s}{result[key]}")
+        return 0
     from .alti_report import build_alti_run_report
 
     result = build_alti_run_report(args.run_dir, compile_report=not args.no_compile)

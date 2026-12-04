@@ -1,4 +1,4 @@
-"""PDF + HTML description of the IW co-aligned catalogues (SWOT KaRIn or altimeters).
+"""PDF + HTML description of the IW co-aligned catalogues or curated datasets (SWOT, altimeters).
 
 The IW catalogues (``coalign/iw.py``) hold one row per reference point (a SWOT KaRIn 2 km cell or
 a 1 Hz altimeter point) inside a Sentinel-1 IW GRD footprint, with the OCN and SLC twins of the
@@ -11,6 +11,11 @@ One document covers one family of catalogues, found from the file names (``PROFI
 
 - ``swot``: every SWOT release (D0, D2) -> ``S1_catalogue_IW_SWOT_KARIN_<version>``;
 - ``alti``: ESA CCI Sea State v5 and CMEMS L3 -> ``S1_catalogue_IW_ALTI_<version>``.
+
+The same document describes the curated datasets made from them (``S1X_curated_IW_...``,
+``soba_curate_dataset`` with ``mode = "IW"``): ``S1_curated_IW_SWOT_KARIN_<version>`` or
+``S1_curated_IW_ALTI_<version>``, with a Curation section (the rules and the rows each one removed)
+built from the run manifest.
 
 Each section of the document is one release (SWOT) or one reference product (altimeters). The
 outputs are ``<output_dir>/<stem>_<version>.{pdf,html}``, the figures and
@@ -38,7 +43,7 @@ from .pdf_support import (ASSET_DIR, compile_pdf, library_version, purge_latex_b
 from .plotting import MISSION_COLORS
 
 NAME_RE = re.compile(
-    r"^(?P<sat>S1[A-D])_coaligned_catalogue_IW_(?P<start>\d{8})_(?P<end>\d{8})_(?P<prod>\d{8})_"
+    r"^(?P<sat>S1[A-D])_(?P<kind>coaligned_catalogue|curated)_IW_(?P<start>\d{8})_(?P<end>\d{8})_(?P<prod>\d{8})_"
     r"(?P<pol>[A-Z]{2})_(?P<ref>[A-Za-z0-9.-]+?)_(?P<version>\d+\.\d+)\.parquet$")
 SWOT_PREFIX = "PODAAC-SWOT-KARIN-L2-WINDWAVE-"
 ALTI_SECTIONS = {"CCI-SEA-STATE-ALTI-L2-V5": "CCI", "CMEMS-WAV-L3-ALTI-TAC": "CMEMS"}
@@ -116,6 +121,7 @@ PROFILES = {
         "title": "SWOT KaRIn",
         "title_tex": "SWOT KaRIn",
         "points": "SWOT KaRIn cells",
+        "point": "cell",
         "sections": "SWOT releases",
         "section_title": lambda s: f"SWOT release {s}",
         "histograms": {  # column: (label, low, high, step)
@@ -130,7 +136,7 @@ PROFILES = {
         "flags": {"rain": "SWOT rain_flag > 0", "dynamic_ice": "SWOT dynamic_ice_flag > 0"},
         "scope": "Sentinel-1 IW scenes (GRD, with their OCN and SLC twins) co-located with SWOT "
                  "KaRIn L2 LR WindWave 2 km cells, enriched with model and satellite ancillary "
-                 "fields. Pre-curation catalogue: every matched cell is kept.",
+                 "fields.",
         "production": [
             "Matchups: umr-lops/soba_matchups (STAC items, schema 24), one item per Sentinel-1 "
             "IW scene and SWOT product; every KaRIn 2 km cell inside the SAR footprint within "
@@ -161,6 +167,7 @@ PROFILES = {
         "title": "altimeters (ESA CCI Sea State v5, CMEMS L3)",
         "title_tex": "altimeters (ESA CCI Sea State v5, CMEMS L3)",
         "points": "altimeter 1 Hz points",
+        "point": "point",
         "sections": "reference products",
         "section_title": lambda s: {"CCI": "ESA CCI Sea State v5 L2P (CCI-SEA-STATE-ALTI-L2-V5)",
                                     "CMEMS": "CMEMS L3 NRT VAVH (CMEMS-WAV-L3-ALTI-TAC)"}.get(s, s),
@@ -176,8 +183,7 @@ PROFILES = {
         "flags": {"quality_good": "CCI swh_quality_level = 3 (good; CMEMS: no flag)"},
         "scope": "Sentinel-1 IW scenes (GRD, with their OCN and SLC twins) co-located with 1 Hz "
                  "altimeter significant wave heights (ESA CCI Sea State v5 L2P and CMEMS L3 NRT, "
-                 "all missions), enriched with model and satellite ancillary fields. "
-                 "Pre-curation catalogue: every matched point is kept.",
+                 "all missions), enriched with model and satellite ancillary fields.",
         "production": [
             "Matchups: umr-lops/soba_matchups (STAC items, schema 24), one item per Sentinel-1 "
             "IW scene and altimeter file; every 1 Hz point inside the SAR footprint within 30 "
@@ -207,6 +213,24 @@ PROFILES = {
     },
 }
 # Columns read for the aggregates, besides the histograms of the profile.
+# Wording of the document per kind of file.
+KINDS = {
+    "coaligned_catalogue": {
+        "noun": "co-aligned catalogue", "version": "Catalogue version",
+        "scope": "Pre-curation catalogue: every matched {points} is kept.",
+        "produced": "How the catalogue is produced",
+    },
+    "curated": {
+        "noun": "curated dataset", "version": "Dataset version",
+        "scope": "Curated dataset: the catalogue rows that pass every rule of the recipe "
+                 "(section Curation).",
+        "produced": "How the curated dataset is produced",
+    },
+}
+CURATION_STEP = ("Curation: umr-lops/soba_reference_repo soba_curate_dataset (IW recipe), "
+                 "one curated file per catalogue; the rules are applied in cascade and are "
+                 "listed in the Curation section.")
+
 BASE_COLUMNS = ("ref_lon", "ref_lat", "ref_time", "ref_source", "ref_flag", "sar_angles_coarse",
                 "sar_incidence_out_of_band", "sea_ice_concentration", "rain_flag",
                 "dynamic_ice_flag", "sar_safe_ocn", "sar_safe_slc", "sar_path_ocn",
@@ -330,6 +354,9 @@ def collect(paths) -> dict:
     if len(families) != 1:
         found = sorted(families) or "none"
         raise ValueError(f"one report covers one catalogue family, got {found}")
+    kinds = {info["kind"] for info in infos}
+    if len(kinds) != 1:
+        raise ValueError(f"one report covers catalogues or curated files, not both: {kinds}")
     family = families.pop()
     histograms = PROFILES[family]["histograms"]
     files, releases = [], {}
@@ -345,7 +372,7 @@ def collect(paths) -> dict:
                       "size_mb": Path(path).stat().st_size / 1e6, "fill": fill, "attrs": attrs,
                       "columns": parquet.schema_arrow.names,
                       "types": {f.name: str(f.type) for f in parquet.schema_arrow}})
-    return {"family": family, "files": files, "releases": releases}
+    return {"family": family, "kind": kinds.pop(), "files": files, "releases": releases}
 
 
 # ----------------------------------------------------------------------------- figures
@@ -473,12 +500,81 @@ def _common_attrs(collected) -> list[tuple]:
             *[k for k in first if k.startswith("source ") and k != "source ancillary datasets"],
             "source ancillary datasets", "library used to produce the parquet",
             "library version", "triplets", "ancillary columns not filled",
-            "sar_parquet_root") + tuple(k for k in first if k.startswith("ancillary path"))
+            "sar_parquet_root", "dataset_version", "production_date", "recipe_path",
+            "source_catalogue_dataset", "source catalogue library version") + tuple(
+                k for k in first if k.startswith("ancillary path"))
+    keys = tuple(k for k in keys if any(k in f["attrs"] for f in collected["files"])
+                 or k in ("sar_mode", "ref_product", "version"))
     rows = []
     for key in keys:
         values = sorted({f["attrs"].get(key, "") for f in collected["files"]})
         rows.append((key, " | ".join(v for v in values if v) or "(empty)"))
     return rows
+
+
+def stem(collected) -> str:
+    """Document stem: S1_catalogue_IW_<...> or S1_curated_IW_<...>."""
+    base = PROFILES[collected["family"]]["stem"]
+    return base.replace("_catalogue_", "_curated_") if collected.get("kind") == "curated" else base
+
+
+def wording(collected) -> dict:
+    """Title noun, version label, scope and production list for this kind of file."""
+    profile = PROFILES[collected["family"]]
+    kind = KINDS[collected.get("kind", "coaligned_catalogue")]
+    production = list(profile["production"])
+    if collected.get("kind") == "curated":
+        production.append(CURATION_STEP)
+    return {**kind, "scope": profile["scope"] + " " + kind["scope"].format(points=profile["point"]),
+            "production": production}
+
+
+def curation_tables(collected, curation) -> dict:
+    """Rule definitions, per-file input/curated rows and rows removed per rule and section.
+
+    ``curation`` is the run manifest of ``soba_curate_dataset`` (``sources`` with ``rules`` and
+    ``steps``). Returns {"rules": [(id, name, clauses text, applies to)], "files": [(section,
+    catalogue, input, curated, percent)], "cascade": {section: [(id, name, removed, percent of
+    input)]}, "inputs": {section: input rows}}. A rule whose clauses differ between catalogues
+    (e.g. the SAR period of each unit) has one row per variant, next to each other.
+    """
+    rules, files, cascade, inputs, order = {}, [], {}, defaultdict(int), {}
+    for source in curation.get("sources", []):
+        section = describe_file(source["path"])["section"]
+        inputs[section] += source["input_rows"]
+        share = 100.0 * source["curated_rows"] / (source["input_rows"] or 1)
+        files.append((section, Path(source["path"]).name, source["input_rows"],
+                      source["curated_rows"], share))
+        for rule in source.get("rules") or source["steps"]:
+            if not rule.get("enabled", True):
+                continue
+            text = "; ".join(" ".join(json.dumps(part) if not isinstance(part, str) else part
+                                      for part in clause) for clause in rule["clauses"])
+            order.setdefault(rule["id"], len(order))
+            entry = rules.setdefault((rule["id"], text), [rule["name"], set()])
+            entry[1].add((section, source["mission"]))
+        steps = cascade.setdefault(section, {})
+        for step in source["steps"]:
+            if step["status"] != "applied":
+                continue
+            entry = steps.setdefault(step["id"], [step["name"], 0])
+            entry[1] += step["removed"]
+    def applies(units):
+        sections = sorted({section for section, _ in units})
+        return "; ".join(f"{section} " + ", ".join(sorted(m for s, m in units if s == section))
+                         for section in sections)
+
+    return {
+        "rules": [(identifier, name, text, applies(units))
+                  for (identifier, text), (name, units) in sorted(
+                      rules.items(), key=lambda kv: (order[kv[0][0]], kv[0][1]))],
+        "files": sorted(files),
+        "cascade": {section: [(identifier, name, removed,
+                               100.0 * removed / (inputs[section] or 1))
+                              for identifier, (name, removed) in steps.items()]
+                    for section, steps in sorted(cascade.items())},
+        "inputs": dict(inputs),
+    }
 
 
 # ----------------------------------------------------------------------------- LaTeX
@@ -497,8 +593,50 @@ def _breakable(text) -> str:
     return _tex(text).replace(r"\_", r"\_\allowbreak{}")
 
 
-def build_latex(collected, figures, *, version, production_date, image_dir_name) -> str:
+def _curation_latex(tables) -> list:
+    lines = [
+        r"\section{Curation}",
+        "Each curated file keeps the rows of one catalogue that pass every rule, applied in the "
+        "order below (cascade). A rule removes only rows still present after the previous ones.",
+        r"\subsection{Rules}",
+        r"{\footnotesize\begin{longtable}{L{3.0cm}L{4.6cm}L{6.4cm}L{1.6cm}}",
+        r"\toprule \textbf{Rule} & \textbf{Meaning} & \textbf{Clauses (all must hold)} & "
+        r"\textbf{Applies to} \\ \midrule \endhead",
+        *[rf"{_breakable(i)} & {_tex(name)} & {_breakable(text)} & {_tex(units)} \\"
+          for i, name, text, units in tables["rules"]],
+        r"\bottomrule\end{longtable}}",
+        r"\subsection{Rows removed per rule}",
+    ]
+    for section, steps in tables["cascade"].items():
+        total = tables["inputs"][section]
+        kept = total - sum(removed for _, _, removed, _ in steps)
+        lines += [
+            r"{\footnotesize\begin{longtable}{L{3.6cm}L{7.6cm}rr}",
+            r"\toprule \textbf{" + _tex(section) + r"} & \textbf{Rule} & \textbf{Removed} & "
+            r"\textbf{\% of input} \\ \midrule \endhead",
+            rf"input & catalogue rows & {total:,} & 100.0 \\",
+            *[rf"{_breakable(i)} & {_tex(name)} & {removed:,} & {pct:.1f} \\"
+              for i, name, removed, pct in steps],
+            r"\midrule kept & curated rows & " + f"{kept:,} & {100.0 * kept / (total or 1):.1f}"
+            + r" \\",
+            r"\bottomrule\end{longtable}}",
+        ]
+    lines += [
+        r"\subsection{Curated files}",
+        r"{\footnotesize\begin{longtable}{L{1.6cm}L{9.4cm}rrr}",
+        r"\toprule \textbf{Section} & \textbf{Source catalogue} & \textbf{Input} & "
+        r"\textbf{Kept} & \textbf{\%} \\ \midrule \endhead",
+        *[rf"{_tex(section)} & {_breakable(name)} & {n_in:,} & {n_out:,} & {pct:.1f} \\"
+          for section, name, n_in, n_out, pct in tables["files"]],
+        r"\bottomrule\end{longtable}}",
+    ]
+    return lines
+
+
+def build_latex(collected, figures, *, version, production_date, image_dir_name,
+                curation=None) -> str:
     profile = PROFILES[collected["family"]]
+    words = wording(collected)
     files = collected["files"]
     total = sum(f["rows"] for f in files)
     releases = sorted(collected["releases"])
@@ -514,24 +652,24 @@ def build_latex(collected, figures, *, version, production_date, image_dir_name)
         r"\includegraphics[width=0.4\textwidth]{logo_soba.png}\par\vspace{2cm}",
         r"{\Huge \textbf{SOBA Project}\par}\vspace{1cm}",
         r"{\Large \textbf{Technical documentation for the Sentinel-1 IW $\times$ "
-        + _tex(profile["title_tex"]) + r" co-aligned catalogue}\par}\vspace{2cm}",
+        + _tex(profile["title_tex"]) + " " + words["noun"] + r"}\par}\vspace{2cm}",
         r"\textbf{Work Package 3: Datasets Preparation}\\\vspace{0.5cm}",
-        r"\begin{minipage}{0.85\textwidth}\textbf{Scope:} " + _tex(profile["scope"])
+        r"\begin{minipage}{0.85\textwidth}\textbf{Scope:} " + _tex(words["scope"])
         + r"\end{minipage}",
         r"\vfill\begin{tabular}{ll}",
-        rf"\textbf{{Catalogue version}} & {_tex(version)} \\",
+        r"\textbf{" + words["version"] + "} & " + _tex(version) + r" \\",
         rf"\textbf{{Date}} & {_tex(production_date)} \\",
         r"\textbf{Authors} & SOBA consortium \\",
         r"\textbf{Intended Audience} & internal \\",
         r"\end{tabular}\vspace{1cm}\end{titlepage}",
         r"\tableofcontents\newpage",
         r"\section{Overview}",
-        _tex(profile["scope"]) + " " + _tex(
+        _tex(words["scope"]) + " " + _tex(
             f"{len(files)} Parquet files, {total:,} rows, {profile['sections']} "
             f"{', '.join(releases)}."),
-        r"\subsection{How the catalogue is produced}",
+        r"\subsection{" + words["produced"] + "}",
         r"\begin{itemize}",
-        *[r"\item " + _tex(item) for item in profile["production"]],
+        *[r"\item " + _tex(item) for item in words["production"]],
         r"\end{itemize}",
         r"\subsection{Files}",
         r"{\footnotesize\begin{longtable}{L{11.2cm}rr}",
@@ -540,6 +678,7 @@ def build_latex(collected, figures, *, version, production_date, image_dir_name)
         r"\midrule \textbf{Total} & " + f"{total:,}" + " & " +
         f"{sum(f['size_mb'] for f in files):.0f}" + r" \\",
         r"\bottomrule\end{longtable}}",
+        *(_curation_latex(curation_tables(collected, curation)) if curation else []),
         r"\section{Columns}",
         "Fill rate over all files. The SAFE paths are empty when the product is not on the "
         "Ifremer archive (SAFEs are downloaded after curation only).",
@@ -557,9 +696,10 @@ def build_latex(collected, figures, *, version, production_date, image_dir_name)
             f"{cells[r][0]:,} ({cells[r][1]:.1f}\\%)" if flag != "rows" else f"{cells[r][0]:,}"
             for r in releases) + r" \\" for flag, desc, cells in flag_table(collected)],
         r"\bottomrule\end{longtable}}",
-        r"\paragraph{Incidence angles out of band.} The s1-geometry estimates are implausible "
-        r"for a small share of rows, mostly coarse estimates around 76$^\circ$S. Their values "
-        r"are kept and flagged by \texttt{sar\_incidence\_out\_of\_band}; the curation decides.",
+        *([r"\paragraph{Incidence angles out of band.} The s1-geometry estimates are "
+           r"implausible for a small share of rows, mostly coarse estimates around 76$^\circ$S. "
+           r"Their values are kept and flagged by \texttt{sar\_incidence\_out\_of\_band}; the "
+           r"curation decides."] if collected.get("kind") != "curated" else []),
         r"\section{Reference missions}",
         r"{\footnotesize\begin{longtable}{L{2.5cm}L{7.0cm}rr}",
         r"\toprule \textbf{Section} & \textbf{Mission} & \textbf{Rows} & \textbf{\%} \\ "
@@ -618,32 +758,69 @@ def _img(path) -> str:
     return f'<img alt="{html.escape(Path(path).stem)}" src="data:image/png;base64,{data}">'
 
 
-def build_html(collected, figures, *, version, production_date, pdf_name=None) -> str:
+def _curation_html(tables) -> list:
+    esc = html.escape
+    parts = ["<h2>Curation</h2><p>Each curated file keeps the rows of one catalogue that pass "
+             "every rule, applied in the order below (cascade).</p>",
+             "<div class='table'><table><tr><th>Rule</th><th>Meaning</th>"
+             "<th>Clauses (all must hold)</th><th>Applies to</th></tr>",
+             *[f"<tr><td><code>{esc(i)}</code></td><td>{esc(name)}</td><td><code>{esc(text)}"
+               f"</code></td><td>{esc(units)}</td></tr>"
+               for i, name, text, units in tables["rules"]],
+             "</table></div>"]
+    for section, steps in tables["cascade"].items():
+        total = tables["inputs"][section]
+        kept = total - sum(removed for _, _, removed, _ in steps)
+        parts += [f"<h3>{esc(section)}: rows removed per rule</h3><div class='table'><table>"
+                  "<tr><th>Rule</th><th>Meaning</th><th>Removed</th><th>% of input</th></tr>",
+                  f"<tr><td>input</td><td>catalogue rows</td><td class='n'>{total:,}</td>"
+                  "<td class='n'>100.0</td></tr>",
+                  *[f"<tr><td><code>{esc(i)}</code></td><td>{esc(name)}</td>"
+                    f"<td class='n'>{removed:,}</td><td class='n'>{pct:.1f}</td></tr>"
+                    for i, name, removed, pct in steps],
+                  f"<tr><th>kept</th><th>curated rows</th><th class='n'>{kept:,}</th>"
+                  f"<th class='n'>{100.0 * kept / (total or 1):.1f}</th></tr></table></div>"]
+    parts += ["<h3>Curated files</h3><div class='table'><table><tr><th>Section</th>"
+              "<th>Source catalogue</th><th>Input</th><th>Kept</th><th>%</th></tr>",
+              *[f"<tr><td>{esc(section)}</td><td><code>{esc(name)}</code></td>"
+                f"<td class='n'>{n_in:,}</td><td class='n'>{n_out:,}</td>"
+                f"<td class='n'>{pct:.1f}</td></tr>"
+                for section, name, n_in, n_out, pct in tables["files"]],
+              "</table></div>"]
+    return parts
+
+
+def build_html(collected, figures, *, version, production_date, pdf_name=None,
+               curation=None) -> str:
     esc = html.escape
     profile = PROFILES[collected["family"]]
+    words = wording(collected)
     files = collected["files"]
     releases = sorted(collected["releases"])
     total = sum(f["rows"] for f in files)
     parts = [
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width,initial-scale=1'>",
-        f"<title>SOBA IW {esc(profile['stem'].split('_IW_')[1].split('_')[0])} catalogue "
+        f"<title>SOBA IW {esc(profile['stem'].split('_IW_')[1].split('_')[0])} "
+        f"{'curated' if collected.get('kind') == 'curated' else 'catalogue'} "
         f"{esc(version)}</title><style>{HTML_STYLE}</style>",
         "</head><body><main>",
-        f"<h1>Sentinel-1 IW &times; {esc(profile['title'])} co-aligned catalogue</h1>",
+        f"<h1>Sentinel-1 IW &times; {esc(profile['title'])} {esc(words['noun'])}</h1>",
         f"<p class='muted'>version {esc(version)} &middot; production {esc(production_date)}"
         f" &middot; report {date.today().isoformat()}"
         + (f" &middot; <a href='{esc(pdf_name)}'>PDF</a>" if pdf_name else "") + "</p>",
-        f"<p>{esc(profile['scope'])}</p>",
+        f"<p>{esc(words['scope'])}</p>",
         "<div class='cards'>",
         f"<div class='card'><b>{total:,}</b>rows</div>",
         f"<div class='card'><b>{len(files)}</b>Parquet files</div>",
         *[f"<div class='card'><b>{collected['releases'][r]['flags']['rows']:,}</b>"
           f"rows {esc(r)}</div>" for r in releases],
         "</div>",
-        "<h2>How the catalogue is produced</h2><ul>",
-        *[f"<li>{esc(item)}</li>" for item in profile["production"]],
-        "</ul><h2>Files</h2><div class='table'><table><tr><th>File</th><th>Rows</th>"
+        f"<h2>{esc(words['produced'])}</h2><ul>",
+        *[f"<li>{esc(item)}</li>" for item in words["production"]],
+        "</ul>",
+        *(_curation_html(curation_tables(collected, curation)) if curation else []),
+        "<h2>Files</h2><div class='table'><table><tr><th>File</th><th>Rows</th>"
         "<th>MB</th></tr>",
         *[f"<tr><td><code>{esc(f['name'])}</code></td><td class='n'>{f['rows']:,}</td>"
           f"<td class='n'>{f['size_mb']:.0f}</td></tr>" for f in files],
@@ -692,35 +869,45 @@ def _jsonable(collected) -> dict:
         }
     files = [{k: v for k, v in f.items() if k not in {"attrs", "types"}}
              for f in collected["files"]]
-    return {"family": collected["family"], "files": files, "releases": releases}
+    return {"family": collected["family"], "kind": collected.get("kind"), "files": files,
+            "releases": releases}
 
 
 def build_report(paths, output_dir, *, version, production_date, compile_report=True,
-                 miktex_bin=None) -> dict:
-    """Figures, LaTeX (+ PDF) and HTML for the catalogue ``paths``."""
+                 miktex_bin=None, curation=None) -> dict:
+    """Figures, LaTeX (+ PDF) and HTML for the catalogue or curated ``paths``.
+
+    ``curation`` (the ``soba_curate_dataset`` run manifest) adds the Curation section.
+    """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     collected = collect(paths)
-    stem = PROFILES[collected["family"]]["stem"]
-    image_dir = output_dir / f"images_{stem}"
+    name = stem(collected)
+    image_dir = output_dir / f"images_{name}"
     figures = plot_figures(collected, image_dir)
     stage_latex_assets(ASSET_DIR / "latex", output_dir)
-    stem = f"{stem}_{version}"
-    tex_path = output_dir / f"{stem}.tex"
+    name = f"{name}_{version}"
+    tex_path = output_dir / f"{name}.tex"
     tex_path.write_text(build_latex(collected, figures, version=version,
                                     production_date=production_date,
-                                    image_dir_name=image_dir.name), encoding="utf-8")
+                                    image_dir_name=image_dir.name, curation=curation),
+                        encoding="utf-8")
     pdf_path = None
     if compile_report:
-        pdf_path = compile_pdf(output_dir, stem, miktex_bin)
-        purge_latex_byproducts(output_dir, stem)
-    html_path = output_dir / f"{stem}.html"
+        pdf_path = compile_pdf(output_dir, name, miktex_bin)
+        purge_latex_byproducts(output_dir, name)
+    html_path = output_dir / f"{name}.html"
     html_path.write_text(build_html(collected, figures, version=version,
                                     production_date=production_date,
-                                    pdf_name=pdf_path.name if pdf_path else None),
+                                    pdf_name=pdf_path.name if pdf_path else None,
+                                    curation=curation),
                          encoding="utf-8")
-    (output_dir / "iw_catalogue_report.json").write_text(
-        json.dumps(_jsonable(collected), indent=1) + "\n")
+    summary = _jsonable(collected)
+    if curation:
+        summary["curation"] = curation_tables(collected, curation)
+    json_name = ("iw_curated_report.json" if collected["kind"] == "curated"
+                 else "iw_catalogue_report.json")
+    (output_dir / json_name).write_text(json.dumps(summary, indent=1) + "\n")
     return {"tex": tex_path, "pdf": pdf_path, "html": html_path, "figures": figures}
 
 
@@ -730,17 +917,23 @@ def main(argv=None) -> int:
                         help="IW catalogue Parquet files (SWOT or altimeters, one family) "
                              "or directories holding them")
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--version", required=True, help="catalogue version, e.g. 0.1")
+    parser.add_argument("--version", required=True,
+                        help="catalogue or curated dataset version, e.g. 0.1")
     parser.add_argument("--production-date", default=date.today().strftime("%Y%m%d"))
     parser.add_argument("--no-compile", action="store_true", help="skip the PDF step")
     parser.add_argument("--miktex-bin", type=Path, default=None)
+    parser.add_argument("--curation-manifest", type=Path, default=None,
+                        help="manifest.json of the soba_curate_dataset run (curated files): "
+                             "adds the Curation section")
     args = parser.parse_args(argv)
     paths = []
     for item in args.catalogues:
         paths += sorted(item.glob("*.parquet")) if item.is_dir() else [item]
     result = build_report(paths, args.output_dir, version=args.version,
                           production_date=args.production_date,
-                          compile_report=not args.no_compile, miktex_bin=args.miktex_bin)
+                          compile_report=not args.no_compile, miktex_bin=args.miktex_bin,
+                          curation=json.loads(args.curation_manifest.read_text())
+                          if args.curation_manifest else None)
     for key in ("tex", "pdf", "html"):
         print(f"{key.upper():5s} {result[key]}")
     return 0
