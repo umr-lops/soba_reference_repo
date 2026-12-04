@@ -1,4 +1,10 @@
-"""Per-catalogue SWOT quality curation and persisted Arrow stages."""
+"""Per-catalogue quality curation (catalogue -> curated) and persisted Arrow stages.
+
+WV catalogues (SWOT, HSCAT, altimeters) and, with ``mode = "IW"`` in the recipe, the IW
+catalogues of ``coalign/iw.py`` (SWOT KaRIn, altimeters). IW catalogues can hold tens of millions
+of rows: when every rule is row-wise (no ``imagette_circstd_le``), a catalogue is curated batch by
+batch and never loaded whole.
+"""
 
 from __future__ import annotations
 
@@ -120,6 +126,19 @@ S1_WV_ALTI_NAME_RE = re.compile(
     r"(SV|DV|SH|DH)_([A-Za-z0-9][A-Za-z0-9._-]*)_(\d+\.\d+)\.parquet"
 )
 
+# IW catalogues (coalign/iw.py): dates YYYYMMDD; the product is the <refproductname>, e.g.
+#   S1A_coaligned_catalogue_IW_20141006_20251231_20261203_DV_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet
+#   S1C_..._IW_20250327_20261116_20261202_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet
+S1_IW_NAME_RE = re.compile(
+    r"(S1[A-D])_coaligned_catalogue_(IW)_(\d{8})_(\d{8})_(\d{8})_"
+    r"(SV|DV|SH|DH)_([A-Za-z0-9][A-Za-z0-9.-]*)_(\d+\.\d+)\.parquet"
+)
+MODES = ("WV", "IW")
+# Rows read at a time when a catalogue is curated batch by batch.
+BATCH_ROWS = 2_000_000
+_DATE = r"\d{4}-\d{2}-\d{2}"
+_DATE_FORMATS = {10: "%Y-%m-%d", 19: "%Y-%m-%dT%H:%M:%S"}
+
 # Reference filenames identify the altimeter that produced the row:
 # * CMEMS ALTI-L3-VAVH : ``global_vavh_l3_rt_<token>_<start>_<stop>_<gen>.nc``
 #   (cfo = CFOSAT, h2b = HaiYang-2B, c2 = CryoSat-2, al = SARAL, j3 = Jason-3,
@@ -221,10 +240,11 @@ def _validate_clause(clause):
         if all(type(value) in (int, float) and math.isfinite(float(value)) for value in values):
             return
     if operation in {"date_gt", "date_lt"} and len(clause) == 3 and isinstance(clause[2], str):
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", clause[2]):
-            raise ValueError(f"{operation} requires a YYYY-MM-DD date")
+        # A date, or a date and time (UTC), e.g. "2020-06-30T12:00:00" (IPF 003.31).
+        if not re.fullmatch(_DATE + r"(T\d{2}:\d{2}:\d{2})?", clause[2]):
+            raise ValueError(f"{operation} requires a YYYY-MM-DD date or YYYY-MM-DDTHH:MM:SS")
         try:
-            datetime.strptime(clause[2], "%Y-%m-%d")
+            datetime.strptime(clause[2], _DATE_FORMATS[len(clause[2])])
         except ValueError as error:
             raise ValueError(f"invalid {operation} date") from error
         return
@@ -262,7 +282,7 @@ def _validate_clause(clause):
                 except re.error:
                     raise ValueError(f"invalid filter operation or operand: {clause!r}")
             return
-    if (operation in ("eq", "gt", "ge", "lt", "le") and len(clause) == 3
+    if (operation in ("eq", "gt", "ge", "lt", "le", "eq_or_missing") and len(clause) == 3
             and type(clause[2]) in (int, float) and math.isfinite(float(clause[2]))):
         return
     raise ValueError(f"invalid filter operation or operand: {clause!r}")
@@ -286,7 +306,7 @@ def read_recipe(path):
         {
             "reference", "reference_variable", "output_dir", "production_date",
             "version", "compile", "report", "catalogues", "quality_disclaimers",
-            "rename_columns",
+            "rename_columns", "mode",
         },
         {"reference", "output_dir", "production_date", "version", "catalogues"},
     )
@@ -306,6 +326,12 @@ def read_recipe(path):
         raise ValueError(
             f"unsupported reference: {recipe['reference']!r}; supported: swot, scat, altimeter"
         )
+    recipe.setdefault("mode", "WV")
+    if recipe["mode"] not in MODES:
+        raise ValueError(f"unsupported mode: {recipe['mode']!r}; supported: {', '.join(MODES)}")
+    iw = recipe["mode"] == "IW"
+    if iw and recipe["reference"] not in {"swot", "altimeter"}:
+        raise ValueError("IW recipes support reference = 'swot' or 'altimeter'")
     if recipe["reference"] == "swot":
         recipe.setdefault("reference_variable", "swh")
         if recipe["reference_variable"] != "swh":
@@ -347,7 +373,8 @@ def read_recipe(path):
         mission = catalogue["mission"]
         if not isinstance(mission, str) or not re.fullmatch(r"S1[A-D]", mission):
             raise ValueError(f"invalid mission: {mission!r}")
-        if recipe["reference"] != "altimeter" and mission in missions:
+        # IW: one catalogue per polarisation (and SWOT release), so a mission repeats.
+        if recipe["reference"] != "altimeter" and not iw and mission in missions:
             raise ValueError(f"duplicate mission: {mission}")
         missions.add(mission)
         if not isinstance(catalogue["path"], str):
@@ -357,7 +384,9 @@ def read_recipe(path):
             raise ValueError(f"unsafe catalogue path for LaTeX report: {catalogue['path']}")
         if not catalogue["path"].is_file():
             raise FileNotFoundError(f"missing catalogue: {catalogue['path']}")
-        if recipe["reference"] == "swot":
+        if iw:
+            match = S1_IW_NAME_RE.fullmatch(catalogue["path"].name)
+        elif recipe["reference"] == "swot":
             match = re.match(r"^(S1[A-D])_coaligned_catalogue_(WV)_", catalogue["path"].name)
         elif recipe["reference"] == "scat":
             match = re.match(
@@ -467,6 +496,9 @@ def clause_mask(frame, clause, context=None):
     values = pd.to_numeric(frame[column], errors="coerce")
     if operation == "present":
         return values.notna()
+    if operation == "eq_or_missing":
+        # e.g. sea_ice_concentration: missing outside the polar ice grids, 0 in open water
+        return (values.isna() | values.eq(clause[2])).astype(bool)
     operations = {"eq": values.eq, "gt": values.gt, "ge": values.ge,
                   "lt": values.lt, "le": values.le}
     return operations[operation](clause[2]).fillna(False)
@@ -569,13 +601,13 @@ def curated_sar_bounds(frame):
 def _curated_filename_parts(source_path):
     """Validate the source catalogue filename and return its identity groups."""
     name = Path(source_path).name
-    match = S1_WV_ALTI_NAME_RE.match(name) or re.fullmatch(
+    match = S1_WV_ALTI_NAME_RE.match(name) or S1_IW_NAME_RE.fullmatch(name) or re.fullmatch(
         r"(S1[A-D])_coaligned_catalogue_(WV)_(\d{8})_(\d{8})_(\d{8})_"
         r"(SV|DV|SH|DH)_([A-Za-z0-9][A-Za-z0-9.-]*)_(\d+\.\d+)\.parquet",
         name,
     )
     if match is None:
-        raise ValueError(f"invalid WV catalogue filename: {name}")
+        raise ValueError(f"invalid WV or IW catalogue filename: {name}")
     return match.groups()
 
 
@@ -617,10 +649,19 @@ def curated_filename(source_path, production_date, version, override_dates=None)
 
 
 def write_curated(source_path, target_path, rules, mission, context=None):
-    """Save selected original Arrow rows, fields, metadata and row provenance."""
+    """Save selected original Arrow rows, fields, metadata and row provenance.
+
+    With ``context["batched"]`` (IW recipes) and row-wise rules only, the catalogue is read and
+    written batch by batch (``write_curated_batched``).
+    """
     source_path, target_path = Path(source_path), Path(target_path)
     if not isinstance(mission, str) or not re.fullmatch(r"S1[A-D]", mission):
         raise ValueError(f"invalid mission: {mission}")
+    if (context or {}).get("batched") and not any(
+        clause[1] == "imagette_circstd_le"
+        for rule in rules if rule.get("enabled", True) for clause in rule["clauses"]
+    ):
+        return write_curated_batched(source_path, target_path, rules, mission, context)
     source = pq.read_table(source_path)
     if {"_curation_mission", "_curation_row"} & set(source.column_names):
         raise ValueError("source contains reserved curation fields")
@@ -657,6 +698,82 @@ def write_curated(source_path, target_path, rules, mission, context=None):
         "path": target_path, "input_rows": len(source),
         "curated_rows": len(kept), "steps": steps, "sar_bounds": sar_bounds,
     }
+
+
+# Catalogue attributes that describe the catalogue rows, stale in a curated file (the curated
+# dates are in its name, its rows in the file); source_catalogue_dataset names the catalogue.
+_CATALOGUE_ROW_ATTRIBUTES = (b"rows", b"start_date", b"end_date")
+
+
+def write_curated_batched(source_path, target_path, rules, mission, context=None,
+                          batch_rows=None):
+    """``write_curated`` for row-wise rules, one batch of ``batch_rows`` rows at a time.
+
+    Same output as ``write_curated`` (rows, ``_curation_mission`` / ``_curation_row``, metadata,
+    rule steps summed over the batches), with memory bounded by the batch size.
+    """
+    source_path, target_path = Path(source_path), Path(target_path)
+    context = context or {}
+    validate_rule_order(rules)
+    parquet = pq.ParquetFile(source_path)
+    source_schema = parquet.schema_arrow
+    if {"_curation_mission", "_curation_row"} & set(source_schema.names):
+        raise ValueError("source contains reserved curation fields")
+    validate_filter_columns(source_schema.names, rules)
+    meta = {k: v for k, v in (source_schema.metadata or {}).items()
+            if k not in _CATALOGUE_ROW_ATTRIBUTES}
+    if context.get("recipe_path"):
+        meta[b"recipe_path"] = str(Path(context["recipe_path"]).resolve()).encode()
+    if context.get("dataset_version"):
+        meta[b"dataset_version"] = str(context["dataset_version"]).encode()
+    if context.get("production_date"):
+        meta[b"production_date"] = str(context["production_date"]).encode()
+    for key, value in curated_global_attributes(
+        source_path, source_schema.metadata, source_schema.empty_table(),
+        context.get("production_date")
+    ).items():
+        meta[key.encode()] = str(value).encode()
+    rename = context.get("rename_columns") or {}
+    fields = [field.with_name(rename.get(field.name, field.name)) for field in source_schema]
+    schema = pa.schema([*fields, pa.field("_curation_mission", pa.string()),
+                        pa.field("_curation_row", pa.int64())], metadata=meta)
+    totals, steps, offset, kept_rows, first, last = None, None, 0, 0, None, None
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    with pq.ParquetWriter(target_path, schema) as writer:
+        for batch in parquet.iter_batches(batch_size=batch_rows or BATCH_ROWS):
+            frame = batch.to_pandas()
+            frame.index = pd.RangeIndex(offset, offset + len(frame))
+            kept, batch_steps = curate_frame(frame, rules, context)
+            if steps is None:
+                steps = batch_steps
+                totals = [{k: 0 for k in ("before", "remaining", "removed")} for _ in steps]
+            for total, step in zip(totals, batch_steps):
+                for key in total:
+                    total[key] += step[key]
+            ordinals = kept.index.to_numpy(dtype="int64")
+            table = pa.Table.from_batches([batch]).take(
+                pa.array(ordinals - offset, type=pa.int64()))
+            table = table.rename_columns([f.name for f in fields])
+            table = table.append_column(
+                "_curation_mission", pa.array([mission] * len(ordinals), type=pa.string()))
+            table = table.append_column("_curation_row", pa.array(ordinals, type=pa.int64()))
+            writer.write_table(table.cast(schema))
+            if len(kept) and "sar_time" in kept.columns:
+                times = pd.to_datetime(kept["sar_time"], utc=True, errors="coerce").dropna()
+                if len(times):
+                    first = times.min() if first is None else min(first, times.min())
+                    last = times.max() if last is None else max(last, times.max())
+            kept_rows += len(kept)
+            offset += len(frame)
+    if steps is None:  # empty catalogue
+        _, steps = curate_frame(source_schema.empty_table().to_pandas(), rules, context)
+    else:
+        steps = [{**step, **total} for step, total in zip(steps, totals)]
+    if "sar_time" in source_schema.names and kept_rows and first is None:
+        raise ValueError("cannot derive curated filename dates: no valid sar_time")
+    sar_bounds = (first.strftime("%Y%m%d"), last.strftime("%Y%m%d")) if first is not None else None
+    return {"path": target_path, "input_rows": offset, "curated_rows": kept_rows,
+            "steps": steps, "sar_bounds": sar_bounds}
 
 
 def merge_curated(paths_by_mission, merged_path, normalize_timestamp_units=False):
