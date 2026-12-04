@@ -1,0 +1,1028 @@
+# IW x SWOT KaRIn L2 WindWave (releases D0, D2) curated dataset v1.0.
+# Source: the 17 IW x SWOT catalogues v0.1 (2026-12-02, soba_reference_repo coalign IW).
+# Rules (cascade, per catalogue): the WV-SWOT 2.0 ones (QD, SAR periods), the SWOT quality,
+# rain and ice flags, and the points the IW catalogues leave to the curation:
+#   sar_start      S1A/S1B after IPF 003.31 (2020-06-30 12:00:00, better sigma0 and noise
+#                  calibration); S1C after 2025-05-06, S1D after 2026-06-03 (end of
+#                  commissioning).
+#   sar_triplet    GRD + SLC + OCN twins all known.
+#   quality_disclaimer_filter  GRD, SLC or OCN SAFE in the ESA quality-disclaimer database.
+#   incidence_in_band  sar_incidence_out_of_band and sar_angles_coarse both false.
+#   far_from_coast ref_distance_to_coast > 5 km.
+#   no_rain        imerg_rainrate == 0 (the WV 5.0 alti_rain_contaminated rule needs along-track
+#                  statistics the IW catalogues do not have).
+#   no_sea_ice     sea_ice_concentration missing (outside the Bremen polar grids) or 0; the WV
+#                  rule (== 0) would drop two thirds of the IW rows.
+# Build: soba_curate_dataset --recipe <this file>
+
+mode = "IW"
+reference = "swot"
+output_dir = "../runs/iw-swot-20261204-1.0"
+production_date = "20261204"
+version = "1.0"
+quality_disclaimers = "/legacy/project/cersat/public/cache/project/mpc-sentinel1/analysis/s1_data_analysis/s1-quality-disclaimers/data/database-20261103-release"
+report = true
+compile = true
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20230328_20260625_20261202_DH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20230329_20260629_20261202_SH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20230405_20260629_20261202_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20240306_20250325_20261202_SV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250327_20261115_20261202_SH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250327_20261116_20261202_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250328_20261116_20261202_DH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20260407_20260407_20261202_SV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20261117_20261124_20261202_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D2_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20261117_20261124_20261202_SH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D2_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20261118_20261124_20261202_DH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D2_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20251121_20261116_20261202_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260109_20261115_20261202_SH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260121_20261115_20261202_DH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20261117_20261122_20261202_DH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D2_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20261117_20261124_20261202_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D2_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20261117_20261124_20261202_SH_PODAAC-SWOT-KARIN-L2-WINDWAVE-D2_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "SWOT KaRIn Hs > 0"
+clauses = [["swh_swot", "gt", 0]]
+
+[[catalogues.rules]]
+id = "swh_quality_good"
+name = "SWOT swh_karin_qual == 0 (good)"
+clauses = [["ref_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_swot_rain_flag"
+name = "SWOT rain_flag == 0"
+clauses = [["rain_flag", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_dynamic_ice"
+name = "SWOT dynamic_ice_flag == 0"
+clauses = [["dynamic_ice_flag", "eq", 0]]

@@ -53,6 +53,7 @@ Optional extras: `.[challenger]` (netCDF4, for the CHALLENGER and the ancillary 
 | Co-aligned catalogue report | `soba_catalogue_report --recipe r.toml \| --run-dir run [--html]` | – |
 | IW catalogue report, SWOT or altimeters (PDF + HTML) | `soba_iw_catalogue_report dir_or_files... --output-dir d --version 0.1` | – |
 | Curated datasets (WV altimeter) | `soba_curate_dataset --recipe r.toml \| --run-dir run [--html]` | [alti-curation.toml](examples/alti-curation.toml), [wv-alti-curation-v2.0.toml](examples/wv-alti-curation-v2.0.toml) |
+| Curated datasets (IW SWOT, IW altimeters) | `soba_curate_dataset --recipe r.toml \| --run-dir run` | [iw-alti-curation-1.0.toml](examples/iw-alti-curation-1.0.toml), [iw-swot-curation-1.0.toml](examples/iw-swot-curation-1.0.toml) |
 | Curated + TEST / TARGET (SWOT, HSCAT) | `soba_create_test_dataset --recipe r.toml` | [swot-curation.toml](examples/swot-curation.toml), [hscat-curation.toml](examples/hscat-curation.toml) |
 | TARGET from published TEST files | `soba_create_target_dataset --test-dir d --out-dir d` | – |
 | Interactive HTML producer report | `soba_html_report --run-dir run` | – |
@@ -162,6 +163,30 @@ clauses = [["fname", "not_in_window_for",
 The `not_in_window_for` patterns match the reference filename that identifies the altimeter
 (CCI `SEASTATE-L2P-SWH-<sat>-…` and CMEMS ALTI-L3-VAVH `global_vavh_l3_rt_<token>_…` names), so a
 single rule covers both databases.
+
+### IW SWOT KaRIn and IW altimeters (`soba_curate_dataset`, `mode = "IW"`)
+
+An IW recipe sets `mode = "IW"`, `reference = "swot"` or `"altimeter"`, and lists the IW
+catalogues of `soba_build_coalign` (one per satellite, polarisation and SWOT release or altimeter
+product: a mission may repeat). See
+[examples/iw-alti-curation-1.0.toml](examples/iw-alti-curation-1.0.toml) and
+[examples/iw-swot-curation-1.0.toml](examples/iw-swot-curation-1.0.toml) (the v1.0 rules: SAR
+period per unit, GRD/SLC/OCN triplet, quality disclaimers, IW incidence band, more than 5 km from
+the coast, no rain, no sea ice, reference quality and bad periods).
+
+```bash
+soba_curate_dataset --recipe runs/iw-alti-recipe.toml
+```
+
+- Catalogues are curated batch by batch (row-wise rules only), so tens of millions of rows fit
+  in a few GB.
+- A catalogue with no row left gives no curated file; the manifest lists it.
+- With `report = true` the document is `report/S1_curated_IW_<SWOT_KARIN|ALTI>_<version>.{pdf,html}`
+  (`iw_catalogue_report`, with a Curation section: rules, rows removed per rule, curated files).
+  `soba_curate_dataset --run-dir run` rebuilds it.
+- Clauses added for IW: `["sar_time", "date_gt", "2020-06-30T12:00:00"]` (a date and time) and
+  `["sea_ice_concentration", "eq_or_missing", 0]` (missing or equal: the Bremen sea ice is missing
+  outside the polar grids).
 
 ### Curated report (PDF)
 

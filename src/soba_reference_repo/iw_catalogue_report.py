@@ -63,6 +63,8 @@ FLAGS = {  # label: description, for every family
     "incidence_out_of_band": "incidence outside the IW band (sar_incidence_out_of_band)",
 }
 COLUMN_DESCRIPTIONS = {  # shared by every family; PROFILES[...]["columns"] adds or overrides
+    "_curation_mission": "Curated files: Sentinel-1 unit of the source catalogue.",
+    "_curation_row": "Curated files: row number of the row in its source catalogue (0-based).",
     "primary_key": "GRD SAFE name + reference longitude + latitude (4 decimals): row identifier.",
     "sar_time": "Start time of the GRD acquisition (UTC).",
     "sar_incidence_angle": "SAR incidence angle at the reference point (deg, s1-geometry).",

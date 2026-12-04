@@ -1,0 +1,1537 @@
+# IW x altimeters (ESA CCI Sea State v5 L2P, CMEMS L3 NRT VAVH) curated dataset v1.0.
+# Source: the 28 IW x altimeter catalogues v0.1 (2026-12-03, soba_reference_repo coalign IW).
+# Rules (cascade, per catalogue): the WV-ALTI 5.0 ones that apply to IW, and the points the IW
+# catalogues leave to the curation (incidence band, land, sea ice, triplets):
+#   sar_start      S1A/S1B after IPF 003.31 (2020-06-30 12:00:00, better sigma0 and noise
+#                  calibration); S1C after 2025-05-06, S1D after 2026-06-03 (end of
+#                  commissioning).
+#   sar_triplet    GRD + SLC + OCN twins all known.
+#   quality_disclaimer_filter  GRD, SLC or OCN SAFE in the ESA quality-disclaimer database.
+#   incidence_in_band  sar_incidence_out_of_band and sar_angles_coarse both false.
+#   far_from_coast ref_distance_to_coast > 5 km.
+#   no_rain        imerg_rainrate == 0 (the WV 5.0 alti_rain_contaminated rule needs along-track
+#                  statistics the IW catalogues do not have).
+#   no_sea_ice     sea_ice_concentration missing (outside the Bremen polar grids) or 0; the WV
+#                  rule (== 0) would drop two thirds of the IW rows.
+# Build: soba_curate_dataset --recipe <this file>
+
+mode = "IW"
+reference = "altimeter"
+output_dir = "../runs/iw-alti-20261204-1.0"
+production_date = "20261204"
+version = "1.0"
+quality_disclaimers = "/legacy/project/cersat/public/cache/project/mpc-sentinel1/analysis/s1_data_analysis/s1-quality-disclaimers/data/database-20261103-release"
+report = true
+compile = true
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20141004_20250906_20261203_SV_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20141006_20251231_20261203_DV_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20141016_20251231_20261203_DH_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20141124_20251225_20261203_SH_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20190717_20260629_20261203_DV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20190723_20260628_20261203_DH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20190821_20260629_20261203_SH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200710_20260410_20261203_SV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20160926_20211222_20261203_DH_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20160926_20211222_20261203_SH_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20160926_20211223_20261203_DV_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20160929_20210123_20261203_SV_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20190716_20211223_20261203_DV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20190717_20211222_20261203_DH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200109_20211222_20261203_SH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200222_20211124_20261203_SV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250327_20251231_20261203_DV_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250327_20261126_20261203_SH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250327_20261129_20261203_DH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250327_20261201_20261203_DV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250328_20251231_20261203_SH_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250331_20251231_20261203_DH_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20261021_20261021_20261203_SV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20251121_20251121_20261203_DV_CCI-SEA-STATE-ALTI-L2-V5_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "CCI swh_quality_level == 3 (good)"
+clauses = [["ref_flag", "eq", 3]]
+
+[[catalogues.rules]]
+id = "saral_star_tracker"
+name = "no CCI SARAL 2019-02 -> 2021-03 and from 2023-08 (star tracker)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2019-02-01", "2021-04-01"]], ["ref_id", "not_in_window_for", ["ref_time", ["SEASTATE-L2P-SWH-SARAL-"], "2023-08-01", "2100-01-01"]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260107_20261201_20261203_SH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260108_20261201_20261203_DV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260110_20261130_20261203_DH_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260722_20261014_20261203_SV_CMEMS-WAV-L3-ALTI-TAC_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "hs_positive"
+name = "altimeter Hs > 0"
+clauses = [["swh_alti", "gt", 0]]
+
+[[catalogues.rules]]
+id = "hy2b_frozen_20230219"
+name = "no HY2B on 2023-02-19 (VAVH L3 feed frozen at 0.219 m)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2023-02-19", "2023-02-20"]]]
+
+[[catalogues.rules]]
+id = "cmems_bad_days"
+name = "no HY-2B / Sentinel-3B bad days (CMEMS L3 vs WW3)"
+clauses = [["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2021-01-26", "2021-01-27"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_h2b_"], "2022-10-15", "2022-10-17"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2020-06-17", "2020-06-26"]], ["ref_id", "not_in_window_for", ["ref_time", ["global_vavh_l3_rt_s3b_"], "2024-09-03", "2024-09-04"]]]
