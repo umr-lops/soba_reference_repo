@@ -64,6 +64,12 @@ CCI_ALTI = IWReference(
             "sea_ice_fraction"),
     name="CCI-SEA-STATE-ALTI-L2-V5",
 )
+C3S_ALTI = IWReference(  # the CCI fields, without swh_uncertainty
+    params=(("swh_alti", "swh"),),
+    flag="swh_quality_level",
+    extras=("swh_adjusted", "swh_denoised", "swh_rejection_flags", "sea_ice_fraction"),
+    name="C3S-WAVE-L2P-INTERIM",
+)
 CMEMS_ALTI = IWReference(
     params=(("swh_alti", "VAVH"),),
     flag=None,
@@ -72,7 +78,7 @@ CMEMS_ALTI = IWReference(
 )
 # label -> mapping; a label ending with "_" is a prefix (the SWOT release follows it).
 REFERENCES = {"PODAAC_SWOT_KARIN_L2_WINDWAVE_": SWOT, "ESACCI_SEASTATE_L2P_V5": CCI_ALTI,
-              "CMEMS_WAV_L3_ALTI_VAVH": CMEMS_ALTI}
+              "CMEMS_WAV_L3_ALTI_VAVH": CMEMS_ALTI, "C3S_WAVE_L2P_INTERIM": C3S_ALTI}
 
 HEAD = (
     "primary_key", "sar_time", "sar_incidence_angle", "sar_elevation_angle", "sar_ground_heading",

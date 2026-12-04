@@ -254,6 +254,7 @@ def test_incidence_out_of_band_helper():
 
 CCI_POINT = {"swh": 1.49, "swh_adjusted": 1.42, "swh_denoised": 1.31, "swh_uncertainty": 0.06,
              "swh_quality_level": 3, "swh_rejection_flags": 0, "sea_ice_fraction": 0.0}
+C3S_POINT = {k: v for k, v in CCI_POINT.items() if k != "swh_uncertainty"}
 CMEMS_POINT = {"VAVH": 0.70, "VAVH_UNFILTERED": 0.75, "WIND_SPEED": None}
 
 
@@ -261,6 +262,8 @@ CMEMS_POINT = {"VAVH": 0.70, "VAVH_UNFILTERED": 0.75, "WIND_SPEED": None}
     ("ESACCI_SEASTATE_L2P_V5", "CCI-SEA-STATE-ALTI-L2-V5", CCI_POINT, 3,
      {"swh_adjusted": 1.42, "swh_uncertainty": 0.06, "swh_rejection_flags": 0,
       "sea_ice_fraction": 0.0}),
+    ("C3S_WAVE_L2P_INTERIM", "C3S-WAVE-L2P-INTERIM", C3S_POINT, 3,
+     {"swh_adjusted": 1.42, "swh_rejection_flags": 0, "sea_ice_fraction": 0.0}),
     ("CMEMS_WAV_L3_ALTI_VAVH", "CMEMS-WAV-L3-ALTI-TAC", CMEMS_POINT, None,
      {"VAVH_UNFILTERED": 0.75, "WIND_SPEED": None}),
 ])
