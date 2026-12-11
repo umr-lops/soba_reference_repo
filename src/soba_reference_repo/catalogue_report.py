@@ -451,6 +451,7 @@ COALIGN_PARAMETERS = {
     "winddirection_scat": ("Scatterometer wind direction (towards)", "degrees", "HSCAT"),
     "swh_alti": ("Altimeter significant wave height", "m", "ALTI"),
     "swh_swot": ("SWOT KaRIn significant wave height", "m", "SWOT"),
+    "swh_buoy": ("Buoy significant wave height", "m", "BUOY"),
 }
 COALIGN_KINDS = {
     "HSCAT": ("scatterometer", "scatterometer winds",
@@ -459,6 +460,9 @@ COALIGN_KINDS = {
              "significant wave height (CMEMS wave L3 altimetry)"),
     "SWOT": ("SWOT", "SWOT significant wave heights",
              "SWOT KaRIn Level-2 WindWave (PGD0/PID0), distributed by NASA/JPL PO.DAAC"),
+    "BUOY": ("wave buoy", "wave buoy significant wave heights",
+             "in situ wave buoy records of the CMEMS in situ wave collection (CERSAT/SIAM daily "
+             "files, reprocessed and near real time)"),
 }
 # The groupings of the maps and monthly counts: (title, frame column).
 COALIGN_GROUPS = (("Sentinel-1 satellite", "satellite"), ("reference mission", "mission"),
@@ -492,6 +496,15 @@ COALIGN_DESCRIPTIONS = {
     "winddirection_scat": "Scatterometer wind direction, towards, in degrees clockwise from north.",
     "swh_alti": "Altimeter significant wave height in m.",
     "swh_swot": "SWOT KaRIn significant wave height (swh_karin) in m.",
+    "swh_buoy": ("Buoy significant wave height in m, as the CERSAT/SIAM files give it (VHM0 "
+                 "where it exists); empty when the record has none, and fill values are kept."),
+    "vhm0_buoy": "Spectral significant wave height (VHM0) of the buoy record, in m; empty if none.",
+    "vhm0_qc_buoy": "CMEMS in situ quality flag of vhm0_buoy, as given.",
+    "position_qc_buoy": "CMEMS in situ quality flag of the buoy position, as given.",
+    "time_qc_buoy": "CMEMS in situ quality flag of the buoy record time, as given.",
+    "sensor_level_buoy": "Level index of the record in the daily file (its z).",
+    "platform_id_buoy": "Identifier of the buoy platform as the files give it (not a type).",
+    "data_mode_buoy": "rep (reprocessed) or nrt (near real time): the record's file.",
     "class_1": "Most likely TenGeoP surface roughness class of the imagette.",
     "pos_1": "Probability (0 to 1) of class_1.",
     "ECMWF_Wind_Speed": ("ECMWF operational 10 m wind speed at the reference point and time, "
@@ -557,7 +570,7 @@ def _coalign_figure(name, caption, label, width="0.9"):
         rf"\caption{{{caption}}}", rf"\label{{{label}}}", r"\end{figure}"])
 
 
-def coalign_coverage_blocks(frame, assets, figures) -> str:
+def coalign_coverage_blocks(frame, assets, figures, positions=False) -> str:
     """Maps per Sentinel-1 satellite, reference mission and reference product (LaTeX)."""
     blocks = []
     for title, column in COALIGN_GROUPS:
@@ -570,7 +583,7 @@ def coalign_coverage_blocks(frame, assets, figures) -> str:
         for number, start in enumerate(range(0, len(values), COALIGN_PANELS_PER_FIGURE), 1):
             chunk = values[start:start + COALIGN_PANELS_PER_FIGURE]
             name = f"coverage_{column}_{number}.png"
-            figure_coverage_panels(frame, column, chunk, figures / name)
+            figure_coverage_panels(frame, column, chunk, figures / name, positions)
             blocks.append(_coalign_figure(
                 f"{assets}/{name}", f"Coverage per {title}: " + ", ".join(_tex(v) for v in chunk)
                 + ".", f"fig:coverage_{column}_{number}", width="0.88"))
@@ -700,7 +713,7 @@ def coalign_flags_table(stats) -> str:
         rows.append(" & ".join([_tex(key), _tex(text), *cells]) + r" \\")
     spec = (r"@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}"
             + ">{\\raggedleft\\arraybackslash}p{2.6cm}" * len(products) + "@{}")
-    titles = ["Flag", "Meaning", *[_tex(p) for p in products]]
+    titles = ["Flag", "Meaning", *[_tex(p).replace(r"\_", r"\_\allowbreak{}") for p in products]]
     header = " & ".join(rf"\textbf{{{h}}}" for h in titles)
     return "\n".join([
         r"\begin{table}[H]\centering", r"\caption{Flags and availability, per reference product}",
@@ -796,7 +809,7 @@ def coalign_metadata_label(entry, several_products) -> str:
     return f"{entry['sat']}{product} {entry['start']}-{entry['stop']}"
 
 
-def _coalign_catalogue_text(polarizations, flags, product_text) -> dict:
+def _coalign_catalogue_text(polarizations, flags, product_text, kind=None) -> dict:
     """The wording of the template placeholders for the coalign catalogues (LaTeX)."""
     return {
         "REF_PRODUCT": product_text,
@@ -818,6 +831,22 @@ def _coalign_catalogue_text(polarizations, flags, product_text) -> dict:
             "\\texttt{ref\\_lat} (four decimals). One imagette can have several rows,\nso row "
             "counts are not counts of distinct images."),
         "PRODUCTION_SECTION": "",
+    } | (_buoy_text() if kind == "BUOY" else {})
+
+
+def _buoy_text() -> dict:
+    """Wording that differs for the wave buoy catalogues: the key and what a row is."""
+    return {
+        "FILE_DESCRIPTION": (
+            "A catalogue file holds one satellite, one polarization and one reference product. "
+            "Each row is\none buoy record matched to one Sentinel-1 WV imagette. The primary key "
+            "is the SLC SAFE name,\nthe imagette number, the record time, the buoy identifier, the "
+            "sensor level, \\texttt{ref\\_lon} and \\texttt{ref\\_lat}\n(four decimals): a buoy "
+            "reports every few minutes from one position, so the position alone does not tell\n"
+            "its records apart. One imagette has several rows, so row counts are not counts of "
+            "distinct images.\n"
+            "Nothing is dropped: empty wave heights, fill values and the quality flags are kept as "
+            "the files give them, and the curation filters them."),
     }
 
 
@@ -844,7 +873,7 @@ def build_coalign_document(entries, kind, output_dir, *, compile_report=True,
     frame = read_coalign_frame(entries)
     parameters = [column for column, (_, _, k) in COALIGN_PARAMETERS.items()
                   if k == kind and column in frame and frame[column].notna().any()]
-    figure_coverage(frame, figures / "coverage.png")
+    figure_coverage(frame, figures / "coverage.png", positions=kind == "BUOY")
     figure_monthly(frame, figures / "monthly.png")
     chosen = {"coverage": figures / "coverage.png", "monthly": figures / "monthly.png"}
     for column in parameters:
@@ -880,7 +909,7 @@ def build_coalign_document(entries, kind, output_dir, *, compile_report=True,
             "reference point, with the ancillary values added."),
         column_caption="Columns of the co-aligned catalogue Parquet files",
         column_tables=coalign_column_tables(entries, stats), column_widths=(4.6, 6.6),
-        coverage_extra=coalign_coverage_blocks(frame, assets, figures),
+        coverage_extra=coalign_coverage_blocks(frame, assets, figures, positions=kind == "BUOY"),
         monthly_extra=coalign_monthly_blocks(frame, assets, figures),
         file_version_rows=[
             " & ".join([_path(e["path"].name), _tex(_coalign_date(e["production"])),
@@ -888,9 +917,10 @@ def build_coalign_document(entries, kind, output_dir, *, compile_report=True,
             for e, note in zip(entries, notes)],
         template="coalign_catalogue_template.tex",
         catalogue_text=_coalign_catalogue_text(
-            polarizations, coalign_flags_table(stats), product_text),
+            polarizations, coalign_flags_table(stats), product_text, kind),
         value_column=parameters[0] if parameters else None,
-        release_date=_coalign_date(production_dates[-1]))
+        release_date=_coalign_date(production_dates[-1]),
+        product="BUOY" if kind == "BUOY" else None)
     tex_path = output_dir / f"{stem}.tex"
     tex_path.write_text(tex, encoding="utf-8")
     pdf_path = None

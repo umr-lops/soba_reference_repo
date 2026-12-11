@@ -113,14 +113,14 @@
 @@FILE_DESCRIPTION@@
 The files of this document are listed in Table~\ref{tab:versioning_catalogue_files}.
 
-\Needspace{0.65\textheight}
+\Needspace{0.2\textheight}
 \section{Columns}
 @@COLUMNS_INTRO@@
 @@COLUMN_TABLES@@
 @@CATALOGUE_VERSIONS@@
 @@COLUMNS_EXTRA@@
 
-\Needspace{0.5\textheight}
+\Needspace{0.25\textheight}
 \section{Flags and Availability}
 @@FLAGS_TABLE@@
 
@@ -155,26 +155,30 @@ The files of this document are listed in Table~\ref{tab:versioning_catalogue_fil
 Table~\ref{tab:reference_stats} summarises the retained @@REFERENCE_LABEL@@.
 @@REFERENCE_STATS_TABLE@@
 
-\Needspace{0.65\textheight}
+\Needspace{0.25\textheight}
 \section{Global Attributes}
 Product metadata and provenance are listed below. Original source attributes remain in the Parquet files.
-\begin{table}[H]\centering
-\caption{Global attributes of the parquet files.}
-\label{tab:metadata}
-{\small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{8.9cm}@{}}
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{8.9cm}@{}}
+\caption{Global attributes of the parquet files.\label{tab:metadata}} \\
 \toprule
 \textbf{Attribute} & \textbf{Value} \\
 \midrule
-@@METADATA_ROWS@@
+\endfirsthead
+\toprule
+\textbf{Attribute} & \textbf{Value} \\
+\midrule
+\endhead
 \bottomrule
-\end{tabular}
+\endlastfoot
+@@METADATA_ROWS@@
+\end{longtable}
 }
-\end{table}
 
 % ---------------------------
 % Position in the dataflow
 % ---------------------------
+\clearpage
 \section{Position in the Dataflow}
 @@POSITION_TEXT@@
 
