@@ -21,6 +21,9 @@ class Reference:
     name: str  # <refproductname> of the file name (spec section 1.1)
     params: tuple  # ((catalogue column, STAC point field), ...) in column order
     flag: str | None  # STAC point field copied to ref_flag; None = the product has none (null)
+    # STAC point fields put in the primary_key before lon and lat, when lon and lat do not tell two
+    # points of one imagette apart (a buoy reports every 10 minutes from one position).
+    key_fields: tuple = ()
 
 
 _SCAT = (("windspeed_scat", "wind_speed"), ("winddirection_scat", "wind_direction_to"))
@@ -43,6 +46,26 @@ REFERENCES = {
     # The name is not in the spec yet.
     "C3S_WAVE_L2P_INTERIM": Reference(
         "C3S-WAVE-L2P-INTERIM", (("swh_alti", "swh"),), "swh_quality_level",
+    ),
+    # Wave buoys (CERSAT/SIAM daily files of the CMEMS in situ wave collection, reprocessed and near
+    # real time in one file). The name is not in the spec yet. Nothing is dropped: the height and
+    # every flag are kept as the files give them, and the curation filters. Each STAC point is one
+    # record of one buoy, so the primary_key also holds its time, platform and level before lon
+    # and lat (the spec key, SAFE + lon + lat, would repeat for the records of one buoy).
+    "INSITU_CMEMS_WAVE_CERSAT": Reference(
+        "INSITU_CMEMS_WAVE_CERSAT",
+        (
+            ("swh_buoy", "swh"),
+            ("vhm0_buoy", "vhm0"),
+            ("vhm0_qc_buoy", "vhm0_qc"),
+            ("position_qc_buoy", "position_qc"),
+            ("time_qc_buoy", "time_qc"),
+            ("sensor_level_buoy", "sensor_level"),
+            ("platform_id_buoy", "platform_id"),
+            ("data_mode_buoy", "data_mode"),
+        ),
+        "swh_rejection_flag",
+        key_fields=("ref_time_utc", "platform_id", "sensor_level"),
     ),
     # Spec 1.5.0: the SWOT name carries the release of the run (D0, D2), as the matchups do.
     "PODAAC_SWOT_KARIN_L2_WINDWAVE_D0": Reference(

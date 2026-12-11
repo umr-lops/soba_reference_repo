@@ -181,15 +181,25 @@ class _Sink:
         self.partial.unlink(missing_ok=True)
 
 
-# The reference kind of the ``source <kind>`` global attribute, from the product name's start.
-REFERENCE_KIND = {
-    "KNMI": "scat", "CMEM": "alti", "CCI-": "alti", "C3S-": "alti", "SWOT": "swot", "PODA": "swot",
-}
+# The reference kind of the ``source <kind>`` global attribute, from the product name's start; the
+# first prefix that matches wins (INSITU_ is a buoy; CMEMS-ALTI and CMEMS-WAV are altimeters).
+REFERENCE_KIND = (
+    ("KNMI", "scat"), ("INSITU_", "buoy"), ("CMEM", "alti"), ("CCI-", "alti"),
+    ("C3S-", "alti"), ("SWOT", "swot"), ("PODA", "swot"),
+)
+
+
+def reference_kind(product: str) -> str:
+    """The ``source <kind>`` of a reference product name."""
+    for prefix, kind in REFERENCE_KIND:
+        if product.startswith(prefix):
+            return kind
+    raise KeyError(product)
 
 
 def _global_attributes(ref_sources, key, ancillary, production) -> dict:
     """The spec's mandatory global attributes (section 4) of one catalogue."""
-    kind = REFERENCE_KIND[key[2][:4]]
+    kind = reference_kind(key[2])
     return {
         f"source {kind}": ", ".join(sorted(ref_sources)),
         "source ancillary datasets": (
