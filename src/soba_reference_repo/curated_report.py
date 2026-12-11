@@ -910,6 +910,8 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
         "COLUMN_TABLES": "\n\n".join(
             render_column_table(entry[2], descriptions, caption=entry[0], label=entry[1],
                                 fill=entry[3] if len(entry) > 3 else None,
+                                # a buoy table is a longtable: it starts under its heading
+                                **({"longtable_threshold": 0} if buoy else {}),
                                 **({"name_width": f"{column_widths[0]}cm",
                                     "description_width": f"{column_widths[1]}cm"}
                                    if column_widths else {}))
