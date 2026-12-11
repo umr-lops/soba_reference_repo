@@ -111,7 +111,21 @@ def _coverage_axis(axis, lon, lat):
                        mincnt=0, linewidths=0)
 
 
-def figure_coverage(frame, path):
+def _position_markers(axis, lon, lat):
+    """Circles on the distinct positions (0.1 degree), sized by their number of matchups.
+
+    A hexagonal cell is one degree wide: a handful of fixed buoys leaves a map that looks empty.
+    """
+    valid = np.isfinite(lon) & np.isfinite(lat)
+    frame = pd.DataFrame({"lon": np.round(lon[valid], 1), "lat": np.round(lat[valid], 1)})
+    counts = frame.value_counts().reset_index(name="n")
+    axis.scatter(counts["lon"], counts["lat"], s=46 + 16 * np.sqrt(counts["n"]), c="#d9480f",
+                 edgecolors="white", linewidths=0.6, alpha=0.92, zorder=5,
+                 label="reference position (size: matchups)")
+    axis.legend(loc="lower left", fontsize=7, framealpha=0.9).set_zorder(6)
+
+
+def figure_coverage(frame, path, positions=False):
     figure, axis = plt.subplots(figsize=(9, 4.5))
     lon = pd.to_numeric(frame["lon"], errors="coerce").to_numpy(dtype=float)
     lat = pd.to_numeric(frame["lat"], errors="coerce").to_numpy(dtype=float)
@@ -120,6 +134,8 @@ def figure_coverage(frame, path):
              ylabel="Latitude (degrees)")
     figure.tight_layout()
     finish_density_map(figure, axis, cells, reference="reference")
+    if positions:
+        _position_markers(axis, lon, lat)
     axis.set_title(f"{len(frame):,} Sentinel-1 WV matchups")
     figure.savefig(path, dpi=150)
     plt.close(figure)
@@ -133,7 +149,7 @@ def group_values(frame, column) -> list:
     return sorted(counts.index, key=lambda v: (-counts[v], v))
 
 
-def figure_coverage_panels(frame, column, values, path):
+def figure_coverage_panels(frame, column, values, path, positions=False):
     """World maps of ``values`` of one grouping, one centred panel each, colour bar on the right."""
     width, left, map_width = 10.0, 1.2, 7.6          # inches; the map is 2:1 and centred
     map_height = map_width / 2
@@ -156,6 +172,10 @@ def figure_coverage_panels(frame, column, values, path):
         for polygon in _land():
             axis.add_patch(Polygon(polygon, facecolor="#e8e7e1", edgecolor="#b5b4ae",
                                    linewidth=0.35, zorder=3))
+        if positions:
+            _position_markers(axis,
+                              pd.to_numeric(subset["lon"], errors="coerce").to_numpy(dtype=float),
+                              pd.to_numeric(subset["lat"], errors="coerce").to_numpy(dtype=float))
         axis.set(xlim=(-180, 180), ylim=(-90, 90), title=f"{value} ({len(subset):,} matchups)")
         axis.set_xticks([])
         axis.set_yticks([])

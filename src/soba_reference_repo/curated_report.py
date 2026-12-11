@@ -382,7 +382,7 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
                          column_caption="Columns of the Curated Parquet files",
                          column_tables=None, dataflow_extra="", file_version_rows=None,
                          catalogue_text=None, value_column=None, release_date=None,
-                         column_widths=None):
+                         column_widths=None, product=None):
     """Preserve the supplied PDF's cover, section order, tables, and SOBA style.
 
     ``catalogue_text`` (catalogue template only) replaces the altimeter wording of the
@@ -392,6 +392,9 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
     ``value_column`` names the reference column of the statistics table (default: the
     reference's usual column), ``release_date`` the date on the cover and ``column_widths`` a
     ``(name, description)`` pair of ``cm`` widths for the column tables.
+
+    ``product`` names the kind of reference (``BUOY``) when it is none of HSCAT, ALTI or SWOT, the
+    default; the wording that depends on the kind then follows it.
 
     ``version_extra`` adds a per-database source-version note (e.g. the distinct
     CCI and CMEMS catalogue versions) after the Catalogue Columns table; the
@@ -420,7 +423,8 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
     names = list(dict.fromkeys(field.name for field in catalogue_fields.values()))
     hscat = "HSCAT" in reference
     alti = not hscat and reference.lower().startswith("alti")
-    product = "HSCAT" if hscat else ("ALTI" if alti else "SWOT")
+    product = product or ("HSCAT" if hscat else ("ALTI" if alti else "SWOT"))
+    buoy = product == "BUOY"
     doc_release_date = release_date or _doc_release_date(product, recipe["production_date"])
     selected_variable = recipe.get("reference_variable", "swh")
     rename = recipe.get("rename_columns") or {}
@@ -438,9 +442,11 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
                            else "HSCAT wind speeds")
     elif alti:
         reference_label = "altimeter significant wave heights"
+    elif buoy:
+        reference_label = "wave buoy significant wave heights"
     else:
         reference_label = "SWOT significant wave heights"
-    dataset_name = product
+    dataset_name = "wave buoy" if buoy else product
     row_count = sum(item["curated_rows"] for item in sources)
     values = np.concatenate([
         pq.read_table(item["curated_path"], columns=[value_column]).column(0)
@@ -820,13 +826,14 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
         ),
         "DATAFLOW_FIGURE": f"{assets}/sobadataflow.png",
         "STYLE_FILE": f"{assets}/soba", "GRAPHICS_DIRECTORY": assets,
-        "DATASET_NAME": _tex(dataset_name), "DOCUMENT_PRODUCT": product,
+        "DATASET_NAME": _tex(dataset_name), "DOCUMENT_PRODUCT": "wave buoy" if buoy else product,
         "DOC_RELEASE_DATE": _tex(doc_release_date),
         "REFERENCE_LABEL": reference_label,
         "DISTRIBUTION_TITLE": (
             "HSCAT Wind-Speed and Wind-Direction Distributions" if hscat
             else ("Altimeter Significant Wave-Height Distribution" if alti
-                  else "SWOT Significant Wave-Height Distribution")
+                  else ("Buoy Significant Wave-Height Distribution" if buoy
+                        else "SWOT Significant Wave-Height Distribution"))
         ),
         "SCOPE_TEXT": scope_text or (
             "A curated set of Sentinel-1 Wave Mode observations matched to altimeter "
@@ -855,12 +862,12 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
         ),
         "COVERAGE_FIGURE": f"{assets}/{Path(paths[0]).name}",
         "COVERAGE_CAPTION": (
-            f"Global density of retained Sentinel-1 / {product} matches."
+            f"Global density of retained Sentinel-1 / {dataset_name} matches."
         ),
         "COVERAGE_EXTRA": coverage_extra,
         "MONTHLY_DESCRIPTION": "Retained matches by SAR acquisition month, stacked by mission.",
         "MONTHLY_FIGURE": f"{assets}/{Path(paths[1]).name}",
-        "MONTHLY_CAPTION": f"Monthly count of retained {product} matches, stacked by mission.",
+        "MONTHLY_CAPTION": f"Monthly count of retained {dataset_name} matches, stacked by mission.",
         "MONTHLY_EXTRA": monthly_extra,
         "DISTRIBUTION_EXTRA": distribution_extra,
         "FILTER_REMOVAL_FIGURES": filter_removal_figures,
@@ -871,7 +878,8 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
         ) + "Each mission is normalized to its own finite sample count, shown in the legend; "
             "percentages do not compare absolute counts.",
         "WINDSPEED_FIGURE": f"{assets}/{Path(paths[2]).name}",
-        "REFERENCE_CAPTION": f"Normalized {product} distributions of retained matches by mission.",
+        "REFERENCE_CAPTION": (
+            f"Normalized {dataset_name} distributions of retained matches by mission."),
         "DISTRIBUTION_FIGURES": "\n".join(
             r"\begin{figure}[H]\centering" + "\n"
             + r"\includegraphics[width=0.9\textwidth]{" + assets + "/" + Path(path).name + "}\n"
@@ -881,7 +889,7 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
             for index, (path, caption) in enumerate(
                 [(paths[2], "Normalized HSCAT wind-speed distribution by mission."),
                  (paths[3], "Normalized HSCAT wind-direction distribution by mission.")]
-                if hscat else [(paths[2], f"Normalized {product} distributions by mission.")]
+                if hscat else [(paths[2], f"Normalized {dataset_name} distributions by mission.")]
             )
         ),
         "REFERENCE_STATS_TABLE": stats_table, "TEST_COLUMNS": "\n".join(column_lines),
