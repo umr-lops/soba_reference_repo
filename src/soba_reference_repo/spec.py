@@ -24,6 +24,8 @@ REF_PRODUCTS = (
     "CMEMS-INSITU_013_030-BUOYS-HISTORY",
     "NOAA-NDBC-BUOYS-STDMET-TXT",
     "NOAA-NDBC-BUOYS-CWIND-TXT",
+    # The CERSAT/SIAM daily files of the CMEMS in situ wave collection (soba_matchups buoy_waves).
+    "INSITU_CMEMS_WAVE_CERSAT",
 )
 SWOT_PRODUCT_RE = re.compile(r"PODAAC-SWOT-KARIN-L2-WINDWAVE-[A-Za-z0-9]+")
 

@@ -40,7 +40,9 @@ NULLABLE = {
     "pos_1", "ref_flag", "ref_time_delta_min",
 }
 STRINGS = {"primary_key", "sar_path_ocn", "sar_path_slc", "sar_safe_slc", "sar_safe_ocn",
-           "ref_id", "ref_source", "legacy_usage", "class_1"}
+           "ref_id", "ref_source", "legacy_usage", "class_1",
+           # text reference parameters (the other parameters are numbers)
+           "platform_id_buoy", "data_mode_buoy"}
 TIMES = {"sar_time", "ref_time"}
 
 
@@ -128,6 +130,22 @@ def slc_measurement(ocn_measurement: str, slc_dir: Path) -> str:
 # --------------------------------------------------------------------------------------------
 # Rows
 # --------------------------------------------------------------------------------------------
+def key_suffix(point: dict, fields: tuple) -> str:
+    """``_<value>`` for each STAC point field of ``fields`` (a time as YYYYMMDDTHHMMSS).
+
+    The suffix goes before ``_<lon>_<lat>``: a key always ends with the position (spec).
+    """
+    parts = []
+    for field in fields:
+        value = point[field]
+        if field == "ref_time_utc":
+            value = stac_time(value).strftime("%Y%m%dT%H%M%S")
+        elif isinstance(value, float) and value.is_integer():
+            value = int(value)
+        parts.append(f"_{value}")
+    return "".join(parts)
+
+
 def item_rows(item: dict, reference: Reference, slc_lookup=slc_safe_dir) -> tuple:
     """(rows, skipped) for one OCN WV Item.
 
@@ -163,8 +181,9 @@ def item_rows(item: dict, reference: Reference, slc_lookup=slc_safe_dir) -> tupl
             lon, lat = point["ref_lon"], point["ref_lat"]
             row = {
                 **base,
-                "primary_key": (f"{slc_dir.name}:WV_{imagette:03d}_"
-                                f"{lon:.{KEY_DECIMALS}f}_{lat:.{KEY_DECIMALS}f}"),
+                "primary_key": (f"{slc_dir.name}:WV_{imagette:03d}"
+                                + key_suffix(point, reference.key_fields)
+                                + f"_{lon:.{KEY_DECIMALS}f}_{lat:.{KEY_DECIMALS}f}"),
                 "sar_incidence_angle": as_float(point.get("sar_incidence_angle")),
                 "sar_elevation_angle": as_float(point.get("sar_elevation_angle")),
                 "sar_ground_heading": as_float(point.get("sar_ground_heading")),
@@ -179,7 +198,8 @@ def item_rows(item: dict, reference: Reference, slc_lookup=slc_safe_dir) -> tupl
                 "_product": product,
             }
             for column, field in reference.params:
-                row[column] = as_float(point.get(field))
+                row[column] = (point.get(field) if column in STRINGS
+                               else as_float(point.get(field)))
             rows.append(row)
     return rows, ""
 
