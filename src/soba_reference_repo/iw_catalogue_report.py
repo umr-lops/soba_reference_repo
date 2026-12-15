@@ -1,4 +1,5 @@
-"""PDF + HTML description of the IW co-aligned catalogues or curated datasets (SWOT, altimeters).
+"""PDF + HTML description of the IW co-aligned catalogues or curated datasets (SWOT, altimeters,
+scatterometers).
 
 The IW catalogues (``coalign/iw.py``) hold one row per reference point (a SWOT KaRIn 2 km cell or
 a 1 Hz altimeter point) inside a Sentinel-1 IW GRD footprint, with the OCN and SLC twins of the
@@ -10,15 +11,16 @@ missions). Fill rates come from the same pass.
 One document covers one family of catalogues, found from the file names (``PROFILES``):
 
 - ``swot``: every SWOT release (D0, D2) -> ``S1_catalogue_IW_SWOT_KARIN_<version>``;
-- ``alti``: ESA CCI Sea State v5 and CMEMS L3 -> ``S1_catalogue_IW_ALTI_<version>``.
+- ``alti``: ESA CCI Sea State v5 and CMEMS L3 -> ``S1_catalogue_IW_ALTI_<version>``;
+- ``scat``: KNMI L2B HSCAT and ASCAT winds -> ``S1_catalogue_IW_SCAT_<version>``.
 
 The same document describes the curated datasets made from them (``S1X_curated_IW_...``,
 ``soba_curate_dataset`` with ``mode = "IW"``): ``S1_curated_IW_SWOT_KARIN_<version>`` or
 ``S1_curated_IW_ALTI_<version>``, with a Curation section (the rules and the rows each one removed)
 built from the run manifest.
 
-Each section of the document is one release (SWOT) or one reference product (altimeters). The
-outputs are ``<output_dir>/<stem>_<version>.{pdf,html}``, the figures and
+Each section of the document is one release (SWOT) or one reference product (altimeters,
+scatterometers). The outputs are ``<output_dir>/<stem>_<version>.{pdf,html}``, the figures and
 ``iw_catalogue_report.json`` (the aggregates). The PDF uses the SOBA LaTeX style
 (``assets/latex/soba.sty``); the HTML page is standalone (figures embedded).
 """
@@ -47,6 +49,15 @@ NAME_RE = re.compile(
     r"(?P<pol>[A-Z]{2})_(?P<ref>[A-Za-z0-9.-]+?)_(?P<version>\d+\.\d+)\.parquet$")
 SWOT_PREFIX = "PODAAC-SWOT-KARIN-L2-WINDWAVE-"
 ALTI_SECTIONS = {"CCI-SEA-STATE-ALTI-L2-V5": "CCI", "CMEMS-WAV-L3-ALTI-TAC": "CMEMS"}
+SCAT_SECTIONS = {"KNMI-HSCAT-HY2-25km": "HSCAT-25km", "KNMI-ASCAT-METOP-25KM": "ASCAT-25km",
+                 "KNMI-ASCAT-METOP-12.5km": "ASCAT-12.5km", "KNMI-ASCAT-METOP-5.7KM": "ASCAT-5.7km"}
+SCAT_TITLES = {
+    "HSCAT-25km": "KNMI HSCAT HY-2B/C/D 25 km (KNMI-HSCAT-HY2-25km)",
+    "ASCAT-25km": "KNMI ASCAT MetOp-A/B 25 km (KNMI-ASCAT-METOP-25KM)",
+    "ASCAT-12.5km": "KNMI ASCAT MetOp-A/B/C 12.5 km coastal (KNMI-ASCAT-METOP-12.5km)",
+    "ASCAT-5.7km": "KNMI ASCAT MetOp-B 5.7 km (KNMI-ASCAT-METOP-5.7KM)",
+}
+SCAT_GOOD_FLAGS = (0, 2048)  # KNMI wvc quality_flag: no bit set, or only the small-wind bit
 MAP_STEP = 2.0  # degrees
 INCIDENCE_BINS = (10.0, 65.0, 0.5)
 FLAGS = {  # label: description, for every family
@@ -213,6 +224,50 @@ PROFILES = {
                           "NRT files).",
         },
     },
+    "scat": {
+        "stem": "S1_catalogue_IW_SCAT",
+        "title": "scatterometers (KNMI HSCAT, ASCAT)",
+        "title_tex": "scatterometers (KNMI HSCAT, ASCAT)",
+        "points": "scatterometer wind cells",
+        "point": "wind cell",
+        "sections": "reference products",
+        "section_title": lambda s: SCAT_TITLES.get(s, s),
+        "histograms": {
+            "windspeed_scat": ("Scatterometer wind speed (m/s)", 0.0, 30.0, 0.25),
+            "winddirection_scat": ("Scatterometer wind direction, 'to' (deg)", 0.0, 360.0, 5.0),
+            "sar_incidence_angle": ("SAR incidence angle (deg)", *INCIDENCE_BINS),
+            "ref_distance_to_coast": ("Distance to coast (km, negative on land)",
+                                      -300.0, 600.0, 5.0),
+            "ref_time_delta_min": ("Scatterometer - SAR time difference (min)", -30.0, 30.0, 0.5),
+            "ECMWF_Wind_Speed": ("ECMWF 10 m wind speed (m/s)", 0.0, 30.0, 0.25),
+        },
+        "flags": {"quality_good": "KNMI quality_flag 0 or 2048 (small wind bit only)",
+                  "scat_ice": "KNMI ice_probability > 0"},
+        "scope": "Sentinel-1 IW scenes (GRD, with their OCN and SLC twins) co-located with KNMI "
+                 "L2B scatterometer wind vector cells (HSCAT on HY-2B/C/D, ASCAT on "
+                 "MetOp-A/B/C), enriched with model and satellite ancillary fields.",
+        "production": [
+            "Matchups: umr-lops/soba_matchups (STAC items, schema 26), one item per Sentinel-1 "
+            "IW scene and KNMI L2B orbit file; every wind vector cell inside the SAR footprint "
+            "within 30 min is kept, quality and ice flags recorded, never filtered. Runs per "
+            "product type (GRD, OCN, SLC; GRDH preferred over GRDM) and reference product: "
+            "HSCAT HY-2B/C/D 25 km, ASCAT MetOp-A 25/12.5 km (to 2021-11-15), MetOp-B "
+            "25/12.5/5.7 km and MetOp-C 12.5 km, from 2020-06-30.",
+            *_SAR_PRODUCTION,
+        ],
+        "columns": {
+            "ref_lon": "Longitude of the scatterometer wind vector cell (deg).",
+            "ref_lat": "Latitude of the scatterometer wind vector cell (deg).",
+            "windspeed_scat": "KNMI L2B 10 m wind speed (m/s).",
+            "winddirection_scat": "KNMI L2B wind direction, 'to' convention (deg from north).",
+            "ref_time": "Scatterometer wind vector cell time (UTC).",
+            "ref_id": "KNMI L2B orbit file of the cell.",
+            "ref_flag": "KNMI wvc quality_flag (bit field; 0 = good, 2048 = small wind).",
+            "ref_source": "Scatterometer of the cell (e.g. HY-2B HSCAT, MetOp-C ASCAT).",
+            "ref_time_delta_min": "Scatterometer minus SAR time difference (min).",
+            "ice_probability": "KNMI ice probability of the cell (0..1).",
+        },
+    },
 }
 # Columns read for the aggregates, besides the histograms of the profile.
 # Wording of the document per kind of file.
@@ -236,7 +291,8 @@ CURATION_STEP = ("Curation: umr-lops/soba_reference_repo soba_curate_dataset (IW
 BASE_COLUMNS = ("ref_lon", "ref_lat", "ref_time", "ref_source", "ref_flag", "sar_angles_coarse",
                 "sar_incidence_out_of_band", "sea_ice_concentration", "rain_flag",
                 "dynamic_ice_flag", "sar_safe_ocn", "sar_safe_slc", "sar_path_ocn",
-                "sar_path_slc", "sar_path_grd", "sar_incidence_angle", "ref_distance_to_coast")
+                "sar_path_slc", "sar_path_grd", "sar_incidence_angle", "ref_distance_to_coast",
+                "ice_probability")
 
 
 def describe_file(path) -> dict:
@@ -252,7 +308,9 @@ def describe_file(path) -> dict:
         return {**info, "family": "swot", "section": section, "release": section}
     if info and info["ref"] in ALTI_SECTIONS:
         return {**info, "family": "alti", "section": ALTI_SECTIONS[info["ref"]]}
-    raise ValueError(f"not an IW SWOT KaRIn or altimeter catalogue name: {name}")
+    if info and info["ref"] in SCAT_SECTIONS:
+        return {**info, "family": "scat", "section": SCAT_SECTIONS[info["ref"]]}
+    raise ValueError(f"not an IW SWOT KaRIn, altimeter or scatterometer catalogue name: {name}")
 
 
 def _empty_aggregate(histograms) -> dict:
@@ -326,6 +384,10 @@ def accumulate(path, aggregate, satellite, histograms, batch_size=2_000_000) -> 
                 flags[flag] += int((_floats(col[name]) > 0).sum())
         if "swh_alti" in names and "ref_flag" in col:  # altimeters: CCI swh_quality_level
             flags["quality_good"] += int((_floats(col["ref_flag"]) == 3).sum())
+        if "windspeed_scat" in names and "ref_flag" in col:  # KNMI wvc quality_flag
+            flags["quality_good"] += int(np.isin(_floats(col["ref_flag"]), SCAT_GOOD_FLAGS).sum())
+        if "ice_probability" in col:
+            flags["scat_ice"] += int((_floats(col["ice_probability"]) > 0).sum())
         if "sar_angles_coarse" in col:
             flags["angles_coarse"] += int(_true(col["sar_angles_coarse"]).sum())
         if "sar_incidence_out_of_band" in col:
@@ -394,6 +456,8 @@ def plot_figures(collected, out_dir) -> dict:
     land = json.loads((ASSET_DIR / "maps/ne_110m_land.geojson").read_text())
     figures = {}
     for release, agg in sorted(collected["releases"].items()):
+        # One dot only in a figure name: LaTeX reads "ASCAT-12.5km.png" as extension ".5km.png".
+        stem_name = release.replace(".", "p")
         # density map
         fig, ax = plt.subplots(figsize=(10, 5.2))
         counts = np.ma.masked_equal(agg["map"], 0)
@@ -413,7 +477,7 @@ def plot_figures(collected, out_dir) -> dict:
                      f"({profile['points']} x IW GRD)")
         fig.colorbar(mesh, ax=ax, fraction=0.03, pad=0.02, label=f"rows per {MAP_STEP:g} deg cell")
         fig.tight_layout()
-        figures[f"map_{release}"] = out_dir / f"map_{release}.png"
+        figures[f"map_{release}"] = out_dir / f"map_{stem_name}.png"
         fig.savefig(figures[f"map_{release}"], dpi=130)
         plt.close(fig)
         # monthly rows per satellite
@@ -431,7 +495,7 @@ def plot_figures(collected, out_dir) -> dict:
         ax.set(ylabel="rows", title=f"{release}: rows per month of reference time")
         ax.legend(fontsize=8)
         fig.tight_layout()
-        figures[f"monthly_{release}"] = out_dir / f"monthly_{release}.png"
+        figures[f"monthly_{release}"] = out_dir / f"monthly_{stem_name}.png"
         fig.savefig(figures[f"monthly_{release}"], dpi=130)
         plt.close(fig)
         # histograms
@@ -451,7 +515,7 @@ def plot_figures(collected, out_dir) -> dict:
             ax.tick_params(labelsize=7)
         fig.suptitle(f"{release}: distributions (log scale)")
         fig.tight_layout()
-        figures[f"hist_{release}"] = out_dir / f"hist_{release}.png"
+        figures[f"hist_{release}"] = out_dir / f"hist_{stem_name}.png"
         fig.savefig(figures[f"hist_{release}"], dpi=130)
         plt.close(fig)
     return figures
@@ -916,8 +980,8 @@ def build_report(paths, output_dir, *, version, production_date, compile_report=
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("catalogues", nargs="+", type=Path,
-                        help="IW catalogue Parquet files (SWOT or altimeters, one family) "
-                             "or directories holding them")
+                        help="IW catalogue Parquet files (SWOT, altimeters or scatterometers, "
+                             "one family) or directories holding them")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--version", required=True,
                         help="catalogue or curated dataset version, e.g. 0.1")

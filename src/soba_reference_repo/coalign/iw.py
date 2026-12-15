@@ -2,11 +2,11 @@
 
 A row is one reference point matched with one IW **GRD** scene (``primary_key`` = GRD SAFE name +
 ref_lon + ref_lat). The GRD matchups are read from ``<stac_root>/<collection>/<YYYY-MM-DD>/grd/iw``
-(``collection`` e.g. ``swot/d2``, ``alti/cci``, ``alti/cmems``). The OCN and SLC twins of each
-GRD (same acquisition, slice times differing by a second or so) are found in the CDSE daily
-metadata Parquets with cdsodatacli (``match_s1_prodtypes`` parquet backend: same platform, orbit,
-datatake and polarisation, closest start time within 8 s); without a matcher their columns stay
-empty.
+(``collection`` e.g. ``swot/d2``, ``alti/cci``, ``s1/scat/hscat_hy-2b_25km``). The OCN and SLC
+twins of each GRD (same acquisition, slice times differing by a second or so) are found in the
+CDSE daily metadata Parquets with cdsodatacli (``match_s1_prodtypes`` parquet backend: same
+platform, orbit, datatake and polarisation, closest start time within 8 s); without a matcher
+their columns stay empty.
 
 The datasets need SAR metadata only: a ``sar_path_*`` column is empty (null) when the SAFE is not
 on the configured archives. The spec ancillary columns without a reader (or not asked for in the
@@ -76,9 +76,27 @@ CMEMS_ALTI = IWReference(
     extras=("VAVH_UNFILTERED", "WIND_SPEED"),
     name="CMEMS-WAV-L3-ALTI-TAC",
 )
+# KNMI L2B scatterometers (HSCAT HY-2B/C/D, ASCAT MetOp-A/B/C): wind speed and the direction the
+# wind blows to, as in the WV catalogues (products.py); ref_flag = KNMI wvc quality_flag (bit
+# field, 2048 = small wind). The KNMI ice probability is kept for the curation.
+def _scat(name: str) -> IWReference:
+    return IWReference(params=(("windspeed_scat", "wind_speed"),
+                               ("winddirection_scat", "wind_direction_to")),
+                       flag="quality_flag", extras=("ice_probability",), name=name)
+
+
+HSCAT_25 = _scat("KNMI-HSCAT-HY2-25km")
+ASCAT_12P5, ASCAT_25, ASCAT_5P7 = (_scat("KNMI-ASCAT-METOP-12.5km"), _scat("KNMI-ASCAT-METOP-25KM"),
+                                   _scat("KNMI-ASCAT-METOP-5.7KM"))
+SCAT = {
+    **{f"KNMI_HSCAT_HY2{p}_25KM": HSCAT_25 for p in "BCD"},
+    **{f"KNMI_ASCAT_METOP{p}_12P5KM": ASCAT_12P5 for p in "ABC"},
+    **{f"KNMI_ASCAT_METOP{p}_25KM": ASCAT_25 for p in "AB"},
+    "KNMI_ASCAT_METOPB_5P7KM": ASCAT_5P7,
+}
 # label -> mapping; a label ending with "_" is a prefix (the SWOT release follows it).
 REFERENCES = {"PODAAC_SWOT_KARIN_L2_WINDWAVE_": SWOT, "ESACCI_SEASTATE_L2P_V5": CCI_ALTI,
-              "CMEMS_WAV_L3_ALTI_VAVH": CMEMS_ALTI, "C3S_WAVE_L2P_INTERIM": C3S_ALTI}
+              "CMEMS_WAV_L3_ALTI_VAVH": CMEMS_ALTI, "C3S_WAVE_L2P_INTERIM": C3S_ALTI, **SCAT}
 
 HEAD = (
     "primary_key", "sar_time", "sar_incidence_angle", "sar_elevation_angle", "sar_ground_heading",
@@ -126,7 +144,9 @@ def reference_for(label: str) -> tuple[IWReference, str]:
     """(mapping, ``<refproductname>``) of a soba_matchups ``reference_product`` label.
 
     The SWOT name carries the release of the run: ``PODAAC_SWOT_KARIN_L2_WINDWAVE_D2`` ->
-    ``PODAAC-SWOT-KARIN-L2-WINDWAVE-D2`` (spec 1.5.0). The altimeters have a fixed name.
+    ``PODAAC-SWOT-KARIN-L2-WINDWAVE-D2`` (spec 1.5.0). The altimeters and scatterometers have a
+    fixed name; the platforms of one scatterometer product share it (HY-2B/C/D ->
+    ``KNMI-HSCAT-HY2-25km``), as in the WV catalogues.
     """
     for key, reference in REFERENCES.items():
         if key.endswith("_"):

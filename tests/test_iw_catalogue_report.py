@@ -117,3 +117,45 @@ def test_altimeter_report(alti_catalogues, tmp_path):
 def test_one_report_takes_one_family(catalogues, alti_catalogues, tmp_path):
     with pytest.raises(ValueError, match="one catalogue family"):
         report.collect([*catalogues, *alti_catalogues])
+
+
+@pytest.fixture
+def scat_catalogues(tmp_path):
+    from test_coalign_iw import SCAT_POINT
+
+    paths = []
+    for label, folder, flag in (("KNMI_HSCAT_HY2B_25KM", "hscat_hy-2b_25km", 0.0),
+                                ("KNMI_ASCAT_METOPC_12P5KM", "ascat_metop-c_12.5km", 64.0)):
+        collection = tmp_path / "s1" / "scat" / folder
+        write_day(collection, "2026-11-22", [item(GRD, [
+            point(1.0, 2.0, **{**SCAT_POINT, "quality_flag": flag}),
+            point(3.0, 4.0, **{**SCAT_POINT, "quality_flag": 2048.0, "ice_probability": 0.0})])],
+            label=label)
+        built, _ = build_catalogues([collection], "2026-11-22", "2026-11-22", tmp_path / "out",
+                                    production="20261215", mode=iw.IW())
+        paths += built
+    return paths
+
+
+def test_describe_file_scatterometers():
+    info = report.describe_file(
+        "S1A_coaligned_catalogue_IW_20200630_20261213_20261215_DV_KNMI-ASCAT-METOP-12.5km_0.1"
+        ".parquet")
+    assert (info["family"], info["section"]) == ("scat", "ASCAT-12.5km")
+
+
+def test_scatterometer_report(scat_catalogues, tmp_path):
+    out = tmp_path / "report_scat"
+    result = report.build_report(scat_catalogues, out, version="0.1",
+                                 production_date="20261215", compile_report=False)
+    assert result["tex"].name == "S1_catalogue_IW_SCAT_0.1.tex"
+    tex = result["tex"].read_text()
+    assert r"\section{KNMI HSCAT HY-2B/C/D 25 km (KNMI-HSCAT-HY2-25km)}" in tex
+    # One dot only in the figure names (LaTeX would take ".5km.png" for the extension).
+    assert {p.name for p in result["figures"].values()} == {
+        f"{kind}_{s}.png" for kind in ("map", "monthly", "hist")
+        for s in ("ASCAT-12p5km", "HSCAT-25km")}
+    summary = json.loads((out / "iw_catalogue_report.json").read_text())
+    hscat, ascat = summary["releases"]["HSCAT-25km"], summary["releases"]["ASCAT-12.5km"]
+    assert hscat["flags"]["quality_good"] == 2 and ascat["flags"]["quality_good"] == 1
+    assert hscat["flags"]["scat_ice"] == 1

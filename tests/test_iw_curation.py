@@ -206,3 +206,47 @@ def test_report_refuses_catalogues_mixed_with_curated(tmp_path):
     curated = next((tmp_path / "run" / "curated").rglob("*.parquet"))
     with pytest.raises(ValueError, match="catalogues or curated"):
         report.collect([path, curated])
+
+
+def test_scatterometer_iw_curation_with_ecmwf_consistency(tmp_path):
+    from test_coalign_iw import SCAT_POINT
+
+    collection = tmp_path / "s1" / "scat" / "hscat_hy-2b_25km"
+    # (scat speed, scat direction "to", ECMWF speed, ECMWF direction "to", flag, ice probability)
+    cases = [(8.0, 350.0, 9.5, 10.0, 0, 0.0),    # kept: 1.5 m/s, 20 deg across north
+             (8.0, 350.0, 10.5, 10.0, 0, 0.0),   # speed difference 2.5 m/s
+             (8.0, 90.0, 8.0, 130.0, 0, 0.0),    # direction difference 40 deg
+             (2.0, 90.0, 2.5, 100.0, 2048, 0.0),  # kept: small-wind bit only
+             (8.0, 90.0, 8.0, 90.0, 64, 0.0),     # doubtful KNMI bit
+             (8.0, 90.0, 8.0, 90.0, 0, 0.3)]      # ice probability
+    points = [point(1.0 + i, 2.0, **{**SCAT_POINT, "wind_speed": s, "wind_direction_to": d,
+                                     "quality_flag": float(f), "ice_probability": ice})
+              for i, (s, d, _, _, f, ice) in enumerate(cases)]
+    write_day(collection, "2026-11-22", [item(GRD, points)], label="KNMI_HSCAT_HY2B_25KM")
+    path = build_catalogues([collection], "2026-11-22", "2026-11-22", tmp_path / "cat",
+                            production="20261215", mode=iw.IW())[0][0]
+    table = pq.read_table(path)
+    frame = table.to_pandas()
+    frame["ECMWF_Wind_Speed"] = [c[2] for c in cases]
+    frame["ECMWF_Wind_Direction"] = [c[3] for c in cases]
+    pq.write_table(pa.Table.from_pandas(frame, schema=table.schema, preserve_index=False), path)
+    rules = [
+        ("quality_good", [["ref_flag", "in", [0, 2048]]]),
+        ("scat_no_ice", [["ice_probability", "eq", 0]]),
+        ("ecmwf_speed", [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]),
+        ("ecmwf_direction", [["ECMWF_Wind_Direction", "angle_diff_le",
+                              ["winddirection_scat", 30]]]),
+    ]
+    lines = ['mode = "IW"', 'reference = "scat"', 'output_dir = "run"',
+             'production_date = "20261215"', 'version = "1.0"', "report = false", "",
+             "[[catalogues]]", 'mission = "S1C"', f'path = "{path}"']
+    for identifier, clauses in rules:
+        lines += ["[[catalogues.rules]]", f'id = "{identifier}"', f'name = "{identifier}"',
+                  f"clauses = {json.dumps(clauses)}"]
+    recipe = tmp_path / "recipe.toml"
+    recipe.write_text("\n".join(lines) + "\n")
+    assert curate_dataset.run_curate_recipe(recipe) == 0
+    curated = sorted((tmp_path / "run").rglob("*_curated_IW_*KNMI-HSCAT-HY2-25km_1.0.parquet"))
+    assert len(curated) == 1
+    kept = pq.read_table(curated[0]).to_pandas()
+    assert sorted(kept["windspeed_scat"]) == [2.0, 8.0]
