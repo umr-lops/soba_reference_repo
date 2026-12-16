@@ -4,9 +4,9 @@ Applies each catalogue's recipe rules and saves one Curated Parquet per source
 under ``curated/`` plus a ``manifest.json``. There is no TEST/TARGET pairing: the
 curated-to-TEST step is out of scope of this entry point.
 
-WV recipes take altimeter catalogues. IW recipes (``mode = "IW"``) take the IW SWOT KaRIn or
-altimeter catalogues of ``coalign/iw.py``; they are curated batch by batch and their report is
-the IW one (``iw_catalogue_report``, curated variant, with the rule cascade).
+WV recipes take altimeter catalogues. IW recipes (``mode = "IW"``) take the IW SWOT KaRIn,
+altimeter or scatterometer catalogues of ``coalign/iw.py``; they are curated batch by batch and
+their report is the IW one (``iw_catalogue_report``, curated variant, with the rule cascade).
 """
 
 from __future__ import annotations

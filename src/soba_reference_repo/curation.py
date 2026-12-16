@@ -330,13 +330,13 @@ def read_recipe(path):
     if recipe["mode"] not in MODES:
         raise ValueError(f"unsupported mode: {recipe['mode']!r}; supported: {', '.join(MODES)}")
     iw = recipe["mode"] == "IW"
-    if iw and recipe["reference"] not in {"swot", "altimeter"}:
-        raise ValueError("IW recipes support reference = 'swot' or 'altimeter'")
+    if iw and recipe["reference"] not in {"swot", "altimeter", "scat"}:
+        raise ValueError("IW recipes support reference = 'swot', 'altimeter' or 'scat'")
     if recipe["reference"] == "swot":
         recipe.setdefault("reference_variable", "swh")
         if recipe["reference_variable"] != "swh":
             raise ValueError("SWOT WV supports only reference_variable = 'swh'")
-    elif recipe["reference"] == "scat":
+    elif recipe["reference"] == "scat" and not iw:  # IW curation keeps both wind columns
         if "reference_variable" not in recipe:
             raise ValueError(
                 "HSCAT recipes require reference_variable = "

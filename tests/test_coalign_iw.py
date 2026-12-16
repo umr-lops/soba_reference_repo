@@ -135,7 +135,7 @@ def test_without_matcher_or_archives_a_small_test_still_builds(tmp_path):
 def test_unknown_reference_product_fails_loudly(tmp_path):
     collection = tmp_path / "scat" / "hscat"
     write_day(collection, "2026-11-10", [item(GRD, [point(1.0, 2.0)])],
-              label="KNMI_HSCAT_HY2B_25KM")
+              label="KNMI_HSCAT_HY2A_25KM")
     with pytest.raises(ValueError, match="no IW catalogue mapping"):
         build_catalogues([collection], "2026-11-10", "2026-11-10", tmp_path / "out",
                          mode=iw.IW())
@@ -293,3 +293,41 @@ def test_one_build_takes_one_reference_kind(tmp_path):
     with pytest.raises(ValueError, match="one recipe per reference product"):
         build_catalogues([swot, alti], "2026-11-22", "2026-11-22", tmp_path / "out",
                          mode=iw.IW())
+
+
+SCAT_POINT = {"wind_speed": 8.1, "wind_direction_to": 212.5, "quality_flag": 2048.0,
+              "ice_probability": 0.271}
+
+
+@pytest.mark.parametrize("label, product", [
+    ("KNMI_HSCAT_HY2B_25KM", "KNMI-HSCAT-HY2-25km"),
+    ("KNMI_HSCAT_HY2D_25KM", "KNMI-HSCAT-HY2-25km"),
+    ("KNMI_ASCAT_METOPA_12P5KM", "KNMI-ASCAT-METOP-12.5km"),
+    ("KNMI_ASCAT_METOPC_12P5KM", "KNMI-ASCAT-METOP-12.5km"),
+    ("KNMI_ASCAT_METOPA_25KM", "KNMI-ASCAT-METOP-25KM"),
+    ("KNMI_ASCAT_METOPB_5P7KM", "KNMI-ASCAT-METOP-5.7KM"),
+])
+def test_scatterometer_catalogues(tmp_path, label, product):
+    collection = tmp_path / "s1" / "scat" / "x"
+    write_day(collection, "2026-11-22", [item(GRD, [point(1.0, 2.0, **SCAT_POINT)])], label=label)
+    paths, _ = build_catalogues([collection], "2026-11-22", "2026-11-22", tmp_path / "out",
+                                production="20261215", mode=iw.IW())
+    assert [p.name for p in paths] == [
+        f"S1C_coaligned_catalogue_IW_20261122_20261122_20261215_DV_{product}_0.1.parquet"]
+    table = pq.read_table(paths[0])
+    row = table.to_pylist()[0]
+    assert (row["windspeed_scat"], row["winddirection_scat"]) == (8.1, 212.5)
+    assert row["ref_flag"] == 2048 and row["ice_probability"] == 0.271
+    assert str(table.schema.field("ref_flag").type) == "int64"
+    assert "swh_alti" not in table.schema.names
+
+
+def test_platforms_of_one_scatterometer_product_share_a_catalogue(tmp_path):
+    hy2b, hy2c = tmp_path / "hscat_hy-2b_25km", tmp_path / "hscat_hy-2c_25km"
+    write_day(hy2b, "2026-11-22", [item(GRD, [point(1.0, 2.0, **SCAT_POINT)])],
+              label="KNMI_HSCAT_HY2B_25KM")
+    write_day(hy2c, "2026-11-22", [item(GRD, [point(3.0, 4.0, **SCAT_POINT)])],
+              label="KNMI_HSCAT_HY2C_25KM")
+    paths, counts = build_catalogues([hy2b, hy2c], "2026-11-22", "2026-11-22", tmp_path / "out",
+                                     production="20261215", mode=iw.IW())
+    assert len(paths) == 1 and counts["rows"] == 2
