@@ -1,0 +1,3096 @@
+# IW x scatterometers (KNMI L2B HSCAT HY-2B/C/D, ASCAT MetOp-A/B/C) curated dataset v1.0.
+# Source: the IW x scatterometer catalogues v0.1 (soba_reference_repo coalign IW, matchups
+# soba_matchups/s1/scat, 30 min). Rules (cascade, per catalogue): the IW-ALTI 1.0 ones (SAR
+# periods, triplets, quality disclaimers, incidence band, coast, rain, sea ice) and the
+# WV-HSCAT 2.0 scatterometer ones (KNMI quality flag, ice probability, ECMWF consistency);
+# the WV per-imagette direction circular STD is not used (one IW scene spans ~250 km):
+#   sar_start      S1A/S1B after IPF 003.31 (2020-06-30 12:00:00, better sigma0 and noise
+#                  calibration); S1C after 2025-05-06, S1D after 2026-06-03 (end of
+#                  commissioning).
+#   sar_triplet    GRD + SLC + OCN twins all known.
+#   quality_disclaimer_filter  GRD, SLC or OCN SAFE in the ESA quality-disclaimer database.
+#   incidence_in_band  sar_incidence_out_of_band and sar_angles_coarse both false.
+#   far_from_coast ref_distance_to_coast > 5 km (NASA GSFC; also drops the Caspian Sea).
+#   no_rain        imerg_rainrate == 0.
+#   no_sea_ice     sea_ice_concentration missing (outside the Bremen polar grids) or 0.
+#   quality_good   KNMI wvc quality_flag 0, or 2048 alone (wind <= 3 m/s).
+#   scat_no_ice    KNMI ice_probability == 0.
+#   ecmwf_scat_*   |ECMWF - scatterometer| <= 2 m/s and <= 30 deg (both 'to' directions).
+# Build: soba_curate_dataset --recipe <this file>
+
+mode = "IW"
+reference = "scat"
+output_dir = "../runs/iw-scat-20261215-1.0"
+production_date = "20261215"
+version = "1.0"
+quality_disclaimers = "/legacy/project/cersat/public/cache/project/mpc-sentinel1/analysis/s1_data_analysis/s1-quality-disclaimers/data/database-20261103-release"
+report = true
+compile = true
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200630_20260629_20261215_DH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200630_20260629_20261215_DV_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200630_20260629_20261215_DV_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200630_20260629_20261215_DV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200630_20260629_20261215_SH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200701_20260629_20261215_DV_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200705_20260629_20261215_DH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200706_20260629_20261215_DH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200706_20260629_20261215_DH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200720_20260629_20261215_SH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200802_20260629_20261215_SH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200803_20260624_20261215_SV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1A"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1A_coaligned_catalogue_IW_20200807_20260608_20261215_SH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211222_20261215_DH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211222_20261215_DH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211222_20261215_DH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211222_20261215_DV_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211222_20261215_DV_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211222_20261215_DV_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211223_20261215_DH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200630_20211223_20261215_DV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200703_20211218_20261215_SV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200714_20211222_20261215_SH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200714_20211222_20261215_SH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20200717_20211222_20261215_SH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1B_coaligned_catalogue_IW_20201121_20211222_20261215_SH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250506_20261213_20261215_DH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250506_20261213_20261215_DV_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250506_20261213_20261215_DV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250507_20261213_20261215_DV_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250507_20261213_20261215_DV_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250509_20261213_20261215_SH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250510_20261207_20261215_DH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250510_20261207_20261215_DH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250510_20261208_20261215_DH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250510_20261212_20261215_SH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250510_20261212_20261215_SH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20250515_20261207_20261215_SH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1C_coaligned_catalogue_IW_20261021_20261021_20261215_SV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_DH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_DV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_SH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_SH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260603_20261213_20261215_SH_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260604_20261213_20261215_DH_KNMI-ASCAT-METOP-12.5km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260605_20261213_20261215_DH_KNMI-ASCAT-METOP-5.7KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260611_20261208_20261215_DH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260627_20261207_20261215_SH_KNMI-ASCAT-METOP-25KM_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/catalogue/s1-iw/S1D_coaligned_catalogue_IW_20260628_20261213_20261215_SV_KNMI-HSCAT-HY2-25km_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03 (end of commissioning)"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "sar_triplet"
+name = "GRD, SLC and OCN SAFE all known"
+clauses = [["sar_safe_slc", "not_in", ["UNKNOWN", ""]], ["sar_safe_ocn", "not_in", ["UNKNOWN", ""]]]
+
+[[catalogues.rules]]
+id = "quality_disclaimer_filter"
+name = "GRD, SLC or OCN SAFE not in the quality-disclaimer list"
+clauses = [["quality_disclaimer_filter", "qd_flagged", ["sar_safe_grd", "sar_safe_slc", "sar_safe_ocn"]]]
+
+[[catalogues.rules]]
+id = "incidence_in_band"
+name = "incidence in the IW band and fine s1-geometry angles"
+clauses = [["sar_incidence_out_of_band", "eq", 0], ["sar_angles_coarse", "eq", 0]]
+
+[[catalogues.rules]]
+id = "far_from_coast"
+name = "reference point more than 5 km from the coast (NASA GSFC)"
+clauses = [["ref_distance_to_coast", "gt", 5]]
+
+[[catalogues.rules]]
+id = "no_rain"
+name = "IMERG rain rate == 0 mm/h"
+clauses = [["imerg_rainrate", "eq", 0]]
+
+[[catalogues.rules]]
+id = "no_sea_ice"
+name = "no sea ice (Bremen ASI SIC missing outside the ice grids, or 0)"
+clauses = [["sea_ice_concentration", "eq_or_missing", 0]]
+
+[[catalogues.rules]]
+id = "quality_good"
+name = "no doubtful KNMI quality bits (quality_flag 0, or 2048 = small wind)"
+clauses = [["ref_flag", "in", [0, 2048]]]
+
+[[catalogues.rules]]
+id = "scat_no_ice"
+name = "KNMI ice_probability == 0"
+clauses = [["ice_probability", "eq", 0]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_speed_difference"
+name = "abs(ECMWF wind speed - scatterometer wind speed) <= 2 m/s"
+clauses = [["ECMWF_Wind_Speed", "abs_diff_le", ["windspeed_scat", 2]]]
+
+[[catalogues.rules]]
+id = "ecmwf_scat_direction_difference"
+name = "circular ECMWF - scatterometer wind direction difference <= 30 deg"
+clauses = [["ECMWF_Wind_Direction", "angle_diff_le", ["winddirection_scat", 30]]]
