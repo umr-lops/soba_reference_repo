@@ -1,0 +1,53 @@
+# Wave buoy recipe (reference INSITU_CMEMS_WAVE_CERSAT): the SAR date rules only.
+# Copy it, set the catalogue paths, the output_dir and the version, then run
+#   soba_curate_dataset --recipe <this file>
+# The buoy curation has no default rules and no report yet (report = false).
+# sar_start: S1A/S1B after IPF 003.31 (2020-06-30 12:00:00 UTC); S1C after 2025-05-06;
+# S1D after 2026-06-03 (end of commissioning). S1B stops on 2021-12-23 (sar_end).
+reference = "buoy"
+output_dir = "../runs/buoy-0.1"
+production_date = "20261218"
+version = "0.1"
+compile = false
+report = false
+
+[[catalogues]]
+mission = "S1A"
+path = "../data/S1A_coaligned_catalogue_WV_20250106_20251224_20261211_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues]]
+mission = "S1B"
+path = "../data/S1B_coaligned_catalogue_WV_20200630_20211223_20261211_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30T12:00:00 (IPF 003.31)"
+clauses = [["sar_time", "date_gt", "2020-06-30T12:00:00"]]
+
+[[catalogues.rules]]
+id = "sar_end"
+name = "SAR acquisitions before 2021-12-24 00:00 UTC (through 2021-12-23)"
+clauses = [["sar_time", "date_lt", "2021-12-24"]]
+
+[[catalogues]]
+mission = "S1C"
+path = "../data/S1C_coaligned_catalogue_WV_20250423_20251228_20261211_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues]]
+mission = "S1D"
+path = "../data/S1D_coaligned_catalogue_WV_20260112_20261203_20261211_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]

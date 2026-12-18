@@ -28,11 +28,13 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
     recipe_path = Path(recipe_path).resolve()
     recipe = read_recipe(recipe_path)
     iw = recipe["mode"] == "IW"
-    if not iw and recipe["reference"] != "altimeter":
+    if not iw and recipe["reference"] not in {"altimeter", "buoy"}:
         raise ValueError(
-            f"curation-only recipes require reference = 'altimeter', "
+            f"curation-only recipes require reference = 'altimeter' or 'buoy', "
             f"got {recipe['reference']!r}"
         )
+    if recipe["reference"] == "buoy" and recipe.get("report", False):
+        raise ValueError("no report for the buoy reference yet: set report = false")
     root = Path(recipe["output_dir"])
     if root.exists():
         raise FileExistsError(f"refusing existing run directory: {root}")
@@ -42,6 +44,7 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
         "dataset_version": recipe["version"],
         "production_date": recipe["production_date"],
         "batched": iw,
+        "allow_empty": recipe["reference"] == "buoy",
     }
     if recipe.get("quality_disclaimers"):
         from .quality_disclaimers import load_flagged_safe_basenames
@@ -69,8 +72,9 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
             # SOBA naming convention: the curated startdate/stopdate are the first/last
             # SAR dates actually kept (e.g. S1A starts 2024-11-25 after `sar_start`),
             # not the source catalogue's coverage. Rename to the real range.
-            if iw and info["curated_rows"] == 0:
-                # IW: a catalogue with no row left gives no curated file (listed in the manifest).
+            if (iw or recipe["reference"] == "buoy") and info["curated_rows"] == 0:
+                # IW and buoy: a catalogue with no row left gives no curated file (listed in the
+                # manifest).
                 target.unlink()
                 target = None
             elif info["sar_bounds"] is not None:
