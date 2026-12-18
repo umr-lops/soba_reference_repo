@@ -28,9 +28,9 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
     recipe_path = Path(recipe_path).resolve()
     recipe = read_recipe(recipe_path)
     iw = recipe["mode"] == "IW"
-    if not iw and recipe["reference"] != "altimeter":
+    if not iw and recipe["reference"] not in {"altimeter", "buoy"}:
         raise ValueError(
-            f"curation-only recipes require reference = 'altimeter', "
+            f"curation-only recipes require reference = 'altimeter' or 'buoy', "
             f"got {recipe['reference']!r}"
         )
     root = Path(recipe["output_dir"])
@@ -42,6 +42,7 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
         "dataset_version": recipe["version"],
         "production_date": recipe["production_date"],
         "batched": iw,
+        "allow_empty": recipe["reference"] == "buoy",
     }
     if recipe.get("quality_disclaimers"):
         from .quality_disclaimers import load_flagged_safe_basenames
@@ -69,8 +70,9 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
             # SOBA naming convention: the curated startdate/stopdate are the first/last
             # SAR dates actually kept (e.g. S1A starts 2024-11-25 after `sar_start`),
             # not the source catalogue's coverage. Rename to the real range.
-            if iw and info["curated_rows"] == 0:
-                # IW: a catalogue with no row left gives no curated file (listed in the manifest).
+            if (iw or recipe["reference"] == "buoy") and info["curated_rows"] == 0:
+                # IW and buoy: a catalogue with no row left gives no curated file (listed in the
+                # manifest).
                 target.unlink()
                 target = None
             elif info["sar_bounds"] is not None:
@@ -118,6 +120,22 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
         for key in ("tex", "pdf", "html"):
             if report[key]:
                 print(f"{key.upper():7s}{report[key]}")
+    elif recipe.get("report", False) and recipe["reference"] == "buoy":
+        from .buoy_report import build_buoy_run_report
+
+        if compile_report is None:
+            compile_report = recipe.get("compile", False)
+        if not kept_paths:
+            print("no curated file (no row kept): no report")
+        else:
+            report = build_buoy_run_report(root, compile_report=compile_report)
+            print(f"REPORT: {report['tex']}")
+            if report["pdf"]:
+                print(f"PDF:    {report['pdf']}")
+            if html:
+                from .html_report import build_html_report
+
+                print(f"HTML:   {build_html_report(root, previous_run=previous_run)}")
     elif recipe.get("report", False):
         from .alti_report import build_alti_run_report
 
@@ -163,6 +181,18 @@ def main(argv=None) -> int:
         for key in ("tex", "pdf", "html"):
             if result[key]:
                 print(f"{key.upper():7s}{result[key]}")
+        return 0
+    if manifest.get("reference") == "buoy":
+        from .buoy_report import build_buoy_run_report
+
+        result = build_buoy_run_report(args.run_dir, compile_report=not args.no_compile)
+        print(f"REPORT: {result['tex']}")
+        if result["pdf"]:
+            print(f"PDF:    {result['pdf']}")
+        if args.html:
+            from .html_report import build_html_report
+
+            print(f"HTML:   {build_html_report(args.run_dir, previous_run=args.previous_run)}")
         return 0
     from .alti_report import build_alti_run_report
 

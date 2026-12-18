@@ -1,6 +1,6 @@
 """Per-catalogue quality curation (catalogue -> curated) and persisted Arrow stages.
 
-WV catalogues (SWOT, HSCAT, altimeters) and, with ``mode = "IW"`` in the recipe, the IW
+WV catalogues (SWOT, HSCAT, altimeters, wave buoys) and, with ``mode = "IW"`` in the recipe, the IW
 catalogues of ``coalign/iw.py`` (SWOT KaRIn, altimeters). IW catalogues can hold tens of millions
 of rows: when every rule is row-wise (no ``imagette_circstd_le``), a catalogue is curated batch by
 batch and never loaded whole.
@@ -26,7 +26,9 @@ from .quality_disclaimers import flagged_safe_mask
 # Spec global attributes (section "Global attributes", mandatory for any SOBA parquet).
 LIBRARY = "soba_reference_repo"
 # The reference kind of ``source <kind>``, from the start of the reference product name.
-REFERENCE_KIND = {"KNMI": "scat", "CMEM": "alti", "CCI-": "alti", "SWOT": "swot", "PODA": "swot"}
+# (coalign/catalogue.py keeps the same table for the catalogues it writes.)
+REFERENCE_KIND = {"KNMI": "scat", "CMEM": "alti", "CCI-": "alti", "SWOT": "swot", "PODA": "swot",
+                  "INSI": "buoy"}
 # Catalogues made before the coalign builder do not list their ancillary sources: they are read
 # from the columns those sources added.
 ANCILLARY_COLUMNS = (
@@ -132,6 +134,13 @@ S1_WV_ALTI_NAME_RE = re.compile(
 S1_IW_NAME_RE = re.compile(
     r"(S1[A-D])_coaligned_catalogue_(IW)_(\d{8})_(\d{8})_(\d{8})_"
     r"(SV|DV|SH|DH)_([A-Za-z0-9][A-Za-z0-9.-]*)_(\d+\.\d+)\.parquet"
+)
+# WV catalogues of the wave buoy reference (coalign/products.py): dates YYYYMMDD and a product name
+# with underscores, e.g.
+#   S1A_coaligned_catalogue_WV_20250106_20251224_20261211_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet
+S1_WV_BUOY_NAME_RE = re.compile(
+    r"(S1[A-D])_coaligned_catalogue_(WV)_(\d{8})_(\d{8})_(\d{8})_"
+    r"(SV|DV|SH|DH)_(INSITU_[A-Za-z0-9_.-]*[A-Za-z0-9])_(\d+\.\d+)\.parquet"
 )
 MODES = ("WV", "IW")
 # Rows read at a time when a catalogue is curated batch by batch.
@@ -322,9 +331,10 @@ def read_recipe(path):
                 or not all(isinstance(k, str) and isinstance(v, str)
                            and k and v for k, v in rename.items())):
             raise ValueError("rename_columns must map nonempty strings to nonempty strings")
-    if recipe["reference"] not in {"swot", "scat", "altimeter"}:
+    if recipe["reference"] not in {"swot", "scat", "altimeter", "buoy"}:
         raise ValueError(
-            f"unsupported reference: {recipe['reference']!r}; supported: swot, scat, altimeter"
+            f"unsupported reference: {recipe['reference']!r}; "
+            "supported: swot, scat, altimeter, buoy"
         )
     recipe.setdefault("mode", "WV")
     if recipe["mode"] not in MODES:
@@ -374,7 +384,8 @@ def read_recipe(path):
         if not isinstance(mission, str) or not re.fullmatch(r"S1[A-D]", mission):
             raise ValueError(f"invalid mission: {mission!r}")
         # IW: one catalogue per polarisation (and SWOT release), so a mission repeats.
-        if recipe["reference"] != "altimeter" and not iw and mission in missions:
+        # Altimeter and buoy: one catalogue per product and polarisation, so a mission repeats.
+        if recipe["reference"] not in {"altimeter", "buoy"} and not iw and mission in missions:
             raise ValueError(f"duplicate mission: {mission}")
         missions.add(mission)
         if not isinstance(catalogue["path"], str):
@@ -388,6 +399,8 @@ def read_recipe(path):
             match = S1_IW_NAME_RE.fullmatch(catalogue["path"].name)
         elif recipe["reference"] == "swot":
             match = re.match(r"^(S1[A-D])_coaligned_catalogue_(WV)_", catalogue["path"].name)
+        elif recipe["reference"] == "buoy":
+            match = S1_WV_BUOY_NAME_RE.fullmatch(catalogue["path"].name)
         elif recipe["reference"] == "scat":
             match = re.match(
                 r"^(S1[A-D])_coaligned_catalogue_WV_\d{8}_\d{8}_\d{8}_"
@@ -601,7 +614,8 @@ def curated_sar_bounds(frame):
 def _curated_filename_parts(source_path):
     """Validate the source catalogue filename and return its identity groups."""
     name = Path(source_path).name
-    match = S1_WV_ALTI_NAME_RE.match(name) or S1_IW_NAME_RE.fullmatch(name) or re.fullmatch(
+    match = S1_WV_ALTI_NAME_RE.match(name) or S1_IW_NAME_RE.fullmatch(name) or (
+        S1_WV_BUOY_NAME_RE.fullmatch(name)) or re.fullmatch(
         r"(S1[A-D])_coaligned_catalogue_(WV)_(\d{8})_(\d{8})_(\d{8})_"
         r"(SV|DV|SH|DH)_([A-Za-z0-9][A-Za-z0-9.-]*)_(\d+\.\d+)\.parquet",
         name,
@@ -693,7 +707,9 @@ def write_curated(source_path, target_path, rules, mission, context=None):
     table = table.replace_schema_metadata(meta)
     target_path.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(table, target_path)
-    sar_bounds = curated_sar_bounds(kept) if "sar_time" in kept.columns else None
+    sar_bounds = None
+    if "sar_time" in kept.columns and (len(kept) or not context.get("allow_empty")):
+        sar_bounds = curated_sar_bounds(kept)
     return {
         "path": target_path, "input_rows": len(source),
         "curated_rows": len(kept), "steps": steps, "sar_bounds": sar_bounds,

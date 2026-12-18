@@ -54,6 +54,7 @@ Optional extras: `.[challenger]` (netCDF4, for the CHALLENGER and the ancillary 
 | IW catalogue report, SWOT or altimeters (PDF + HTML) | `soba_iw_catalogue_report dir_or_files... --output-dir d --version 0.1` | – |
 | Curated datasets (WV altimeter) | `soba_curate_dataset --recipe r.toml \| --run-dir run [--html]` | [alti-curation.toml](examples/alti-curation.toml), [wv-alti-curation-v2.0.toml](examples/wv-alti-curation-v2.0.toml) |
 | Curated datasets (IW SWOT, IW altimeters) | `soba_curate_dataset --recipe r.toml \| --run-dir run` | [iw-alti-curation-1.0.toml](examples/iw-alti-curation-1.0.toml), [iw-swot-curation-1.0.toml](examples/iw-swot-curation-1.0.toml) |
+| Curated datasets (WV wave buoys, SAR date rules) | `soba_curate_dataset --recipe r.toml` | [buoy-curation.toml](examples/buoy-curation.toml) |
 | Curated + TEST / TARGET (SWOT, HSCAT) | `soba_create_test_dataset --recipe r.toml` | [swot-curation.toml](examples/swot-curation.toml), [hscat-curation.toml](examples/hscat-curation.toml) |
 | TARGET from published TEST files | `soba_create_target_dataset --test-dir d --out-dir d` | – |
 | Interactive HTML producer report | `soba_html_report --run-dir run` | – |
@@ -163,6 +164,15 @@ clauses = [["fname", "not_in_window_for",
 The `not_in_window_for` patterns match the reference filename that identifies the altimeter
 (CCI `SEASTATE-L2P-SWH-<sat>-…` and CMEMS ALTI-L3-VAVH `global_vavh_l3_rt_<token>_…` names), so a
 single rule covers both databases.
+
+### WV wave buoys (`soba_curate_dataset`, `reference = "buoy"`)
+
+Curates the `INSITU_CMEMS_WAVE_CERSAT` catalogues. No default rule applies: the recipe lists its
+rules, for now the SAR date rules `sar_start` and `sar_end` (see
+[buoy-curation.toml](examples/buoy-curation.toml)). Like the altimeter recipe, one mission may list
+several catalogues (VV and HH). A catalogue with no row left gives no curated file and is listed
+in `manifest.json`. With `report = true` the run also writes the PDF (`compile = true`) and, with
+`--html`, the producer page; `soba_curate_dataset --run-dir run` rebuilds them.
 
 ### IW SWOT KaRIn and IW altimeters (`soba_curate_dataset`, `mode = "IW"`)
 

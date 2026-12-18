@@ -243,6 +243,9 @@ def _source_label(source):
         return f"{source['mission']} CMEMS-VAVH"
     if "CCI-SEATSTATE" in name or "CCI-SEA-STATE" in name:  # published, spec 1.7.0
         return f"{source['mission']} CCI-SeaState"
+    buoy = re.match(r"S1[A-D]_curated_WV_(\d{4})(\d{2})\d{2}_\d{8}_\d{8}_(\w{2})_INSITU_", name)
+    if buoy:  # wave buoys: a mission has one file per polarization and period
+        return f"{source['mission']} {buoy[3]} {buoy[1]}-{buoy[2]}"
     return source["mission"]
 
 
@@ -599,7 +602,8 @@ def build_curated_report(*, title, platform, instrument, reference, variable,
             for clause in step.get("clauses", []):
                 if clause[0] == "sar_time" and clause[1] in {"date_gt", "date_lt"}:
                     boundary = "after" if clause[1] == "date_gt" else "before"
-                    windows.append(f"strictly {boundary} {clause[2]} at 00:00 UTC")
+                    windows.append(f"strictly {boundary} {clause[2]}"
+                                   + (" UTC" if "T" in str(clause[2]) else " at 00:00 UTC"))
         dates.append((label, "; ".join(windows) or "no additional date restriction"))
     provenance = {
         "sar_product_provider": sar_product, "reference_product_provider": ref_product,
