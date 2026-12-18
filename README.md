@@ -171,8 +171,8 @@ Curates the `INSITU_CMEMS_WAVE_CERSAT` catalogues. No default rule applies: the 
 rules, for now the SAR date rules `sar_start` and `sar_end` (see
 [buoy-curation.toml](examples/buoy-curation.toml)). Like the altimeter recipe, one mission may list
 several catalogues (VV and HH). A catalogue with no row left gives no curated file and is listed
-in `manifest.json`. There is no report yet, so `report = true` stops the run before it writes
-anything.
+in `manifest.json`. With `report = true` the run also writes the PDF (`compile = true`) and, with
+`--html`, the producer page; `soba_curate_dataset --run-dir run` rebuilds them.
 
 ### IW SWOT KaRIn and IW altimeters (`soba_curate_dataset`, `mode = "IW"`)
 

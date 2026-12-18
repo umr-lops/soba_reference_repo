@@ -26,6 +26,7 @@ from .quality_disclaimers import flagged_safe_mask
 # Spec global attributes (section "Global attributes", mandatory for any SOBA parquet).
 LIBRARY = "soba_reference_repo"
 # The reference kind of ``source <kind>``, from the start of the reference product name.
+# (coalign/catalogue.py keeps the same table for the catalogues it writes.)
 REFERENCE_KIND = {"KNMI": "scat", "CMEM": "alti", "CCI-": "alti", "SWOT": "swot", "PODA": "swot",
                   "INSI": "buoy"}
 # Catalogues made before the coalign builder do not list their ancillary sources: they are read

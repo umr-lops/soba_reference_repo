@@ -320,7 +320,9 @@ def build_payload(run_dir, previous_run=None) -> dict:
     product = _product(manifest, recipe)
     sources = sorted(manifest["sources"], key=lambda s: (s["mission"], s.get("path", "")))
     curated = any(source.get("steps") for source in sources)
-    output_paths = [Path(s.get("curated_path") or s["path"]) for s in sources]
+    # A source with no row left has no curated file: the conformity check reads the others.
+    output_paths = [Path(s["curated_path"]) for s in sources if s.get("curated_path")] or [
+        Path(s["path"]) for s in sources]
     columns = set().union(*(set(pq.read_schema(p).names) for p in output_paths))
     variables = _variables(product, columns)
     base_columns = ["sar_time", "fname", *[c for pair in POSITION_PAIRS for c in pair]] + [
@@ -388,7 +390,7 @@ def build_payload(run_dir, previous_run=None) -> dict:
         "subsets": sorted(subsets.values(), key=lambda s: (s["level"] > 0, s["id"])),
         "groups": groups, "months": months, "data": data, "cascade": cascade,
         "files": [{"catalogue": _catalogue_key(s),
-                   "file": Path(s.get("curated_path") or s["path"]).name,
+                   "file": Path(s["curated_path"]).name if s.get("curated_path") else "no file",
                    "input": s["input_rows"], "rows": s["curated_rows"]} for s in sources],
         "columns": column_conformity(output_paths),
         "previous": compare_with_previous(run_dir, previous_run) if previous_run else None,

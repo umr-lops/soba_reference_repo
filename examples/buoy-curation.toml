@@ -1,7 +1,8 @@
 # Wave buoy recipe (reference INSITU_CMEMS_WAVE_CERSAT): the SAR date rules only.
 # Copy it, set the catalogue paths, the output_dir and the version, then run
 #   soba_curate_dataset --recipe <this file>
-# The buoy curation has no default rules and no report yet (report = false).
+# The buoy curation has no default rules. report = true also writes the PDF report (compile = true)
+# and, with --html, the producer page.
 # sar_start: S1A/S1B after IPF 003.31 (2020-06-30 12:00:00 UTC); S1C after 2025-05-06;
 # S1D after 2026-06-03 (end of commissioning). S1B stops on 2021-12-23 (sar_end).
 reference = "buoy"

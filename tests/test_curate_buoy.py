@@ -231,9 +231,76 @@ def test_the_html_report_counts_what_the_date_rule_removed(tmp_path):
     assert row["catalogue"] == "S1C SV 2026-11"
 
 
-def test_the_example_recipe_is_a_valid_buoy_recipe():
+def test_the_example_recipe_is_a_valid_buoy_recipe(tmp_path):
+    import re
+    import tomllib
     from pathlib import Path
 
     text = (Path(__file__).parents[1] / "examples" / "buoy-curation.toml").read_text()
-    assert 'reference = "buoy"' in text
-    assert text.count("sar_start") >= 3 and '"date_gt", "2025-05-06"' in text
+    recipe = tomllib.loads(text)
+    assert recipe["reference"] == "buoy"
+    folder = tmp_path / "recipes"
+    (folder / "data").mkdir(parents=True)
+    for item in recipe["catalogues"]:
+        name = Path(item["path"]).name
+        assert curation.S1_WV_BUOY_NAME_RE.fullmatch(name) and name.startswith(item["mission"])
+        (folder / "data" / name).touch()
+    text = re.sub(r'"\.\./(data|runs)/', lambda m: f'"{m[1]}/', text)
+    (folder / "recipe.toml").write_text(text)
+    parsed = curation.read_recipe(folder / "recipe.toml")
+    assert len(parsed["catalogues"]) == len(recipe["catalogues"])
+    starts = {c["mission"]: c["rules"][0]["clauses"][0][2] for c in recipe["catalogues"]}
+    assert starts == {"S1A": "2020-06-30T12:00:00", "S1B": "2020-06-30T12:00:00",
+                      "S1C": "2025-05-06", "S1D": "2026-06-03"}
+
+
+def test_the_mission_must_match_the_file_name(tmp_path):
+    catalogue = build_buoy_catalogue(tmp_path)
+    with pytest.raises(ValueError, match="mission/filename conflict"):
+        curation.read_recipe(write_recipe(tmp_path, [("S1A", catalogue)]))
+
+
+def test_the_unknown_reference_message_lists_the_supported_ones(tmp_path):
+    catalogue = build_buoy_catalogue(tmp_path)
+    path = write_recipe(tmp_path, [("S1C", catalogue)])
+    path.write_text(path.read_text().replace('"buoy"', '"nothing"', 1))
+    with pytest.raises(ValueError, match="supported: swot, scat, altimeter, buoy"):
+        curation.read_recipe(path)
+
+
+def test_a_run_where_every_catalogue_is_empty_completes_with_no_file(tmp_path):
+    catalogue = with_sar_times(build_buoy_catalogue(tmp_path), [dt.datetime(2026, 11, 1, 1, 0)] * 3)
+    assert curate_dataset.run_curate_recipe(write_recipe(tmp_path, [("S1C", catalogue)])) == 0
+    manifest = json.loads((tmp_path / "run" / "manifest.json").read_text())
+    assert (manifest["status"], manifest["curated_rows"]) == ("complete", 0)
+    assert manifest["sources"][0]["curated_path"] is None
+    assert not list((tmp_path / "run" / "curated").glob("*/*.parquet"))
+
+
+def test_the_html_page_names_a_source_with_no_file(tmp_path):
+    from soba_reference_repo.html_report import build_payload
+
+    first = with_sar_times(build_buoy_catalogue(tmp_path), [dt.datetime(2026, 11, 20, 1, 0)] * 3)
+    second = tmp_path / NAME.replace("_SV_", "_SH_")
+    second.write_bytes(first.read_bytes())
+    with_sar_times(second, [dt.datetime(2026, 11, 1, 1, 0)] * 3)
+    curate_dataset.run_curate_recipe(write_recipe(tmp_path, [("S1C", first), ("S1C", second)]))
+    files = {f["catalogue"]: f for f in build_payload(tmp_path / "run")["files"]}
+    assert files["S1C SH 2026-11"]["file"] == "no file" and files["S1C SH 2026-11"]["rows"] == 0
+    assert files["S1C SV 2026-11"]["file"].startswith("S1C_curated_WV_")
+
+
+def test_an_altimeter_catalogue_with_no_row_left_still_stops_the_run(tmp_path):
+    name = ("S1A_coaligned_catalogue_WV_20150319T134347_20251231T192542_20261018T021205_"
+            "SV_CMEMS-ALTI-L3-VAVH_1.0.parquet")
+    table = pa.table({"sar_time": pa.array([dt.datetime(2026, 1, 1)] * 2, pa.timestamp("us")),
+                      "imerg_rainrate": pa.array([1.0, 2.0])})
+    pq.write_table(table, tmp_path / name)
+    recipe = tmp_path / "recipe.toml"
+    recipe.write_text("\n".join([
+        'reference = "altimeter"', 'output_dir = "run"', 'production_date = "20261201"',
+        'version = "1.0"', "", "[[catalogues]]", 'mission = "S1A"', f'path = "{tmp_path / name}"',
+        "[[catalogues.rules]]", 'id = "no_rain"', 'name = "no rain"',
+        'clauses = [["imerg_rainrate", "eq", 0]]']))
+    with pytest.raises(ValueError, match="no valid sar_time"):
+        curate_dataset.run_curate_recipe(recipe)
