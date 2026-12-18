@@ -51,6 +51,7 @@ VARIABLES = {
         ("ref_hs_alti_closest", "Hs of the closest altimeter point (m)", (0, 15, 0.1)),
     ],
     "swot": [("ref_mean_hs_karin", "SWOT KaRIn Hs (m)", (0, 15, 0.1))],
+    "buoy": [("swh_buoy", "Buoy Hs (m)", (0, 15, 0.1))],
     "scat": [
         ("scat_windspeed", "HSCAT wind speed (m/s)", (0, 30, 0.5)),
         ("ref_param_2", "HSCAT wind speed (m/s)", (0, 30, 0.5)),
@@ -75,6 +76,8 @@ def _product(manifest, recipe) -> str:
         return "alti"
     if "scat" in reference:
         return "scat"
+    if reference.startswith("buoy"):
+        return "buoy"
     return "swot"
 
 
@@ -225,6 +228,10 @@ def column_conformity(paths) -> list[dict]:
 # comparison with the previous version
 # ---------------------------------------------------------------------------
 def _catalogue_key(item) -> str:
+    name = Path(item.get("curated_path") or item["path"]).name
+    buoy = re.search(r"_WV_(\d{4})(\d{2})\d{2}_\d{8}_\d{8}_(\w{2})_INSITU_", name)
+    if buoy:  # wave buoys: a mission has one file per polarization and period
+        return f"{item['mission']} {buoy[3]} {buoy[1]}-{buoy[2]}"
     return f"{item['mission']} {_database(item.get('curated_path') or item['path'])}"
 
 

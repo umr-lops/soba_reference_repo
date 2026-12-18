@@ -157,12 +157,78 @@ def test_a_curated_buoy_file_passes_the_dataset_validator_and_keeps_source_buoy(
     assert meta["source_catalogue_dataset"] == NAME
 
 
-def test_a_buoy_run_with_a_report_stops_before_writing_anything(tmp_path):
+def test_a_buoy_run_with_a_report_writes_the_document_and_its_figures(tmp_path):
     catalogue = build_buoy_catalogue(tmp_path)
     recipe = write_recipe(tmp_path, [("S1C", catalogue)], extra="report = true")
-    with pytest.raises(ValueError, match="no report for the buoy reference"):
-        curate_dataset.run_curate_recipe(recipe)
-    assert not (tmp_path / "run").exists()
+    assert curate_dataset.run_curate_recipe(recipe, compile_report=False) == 0
+
+    report = tmp_path / "run" / "report"
+    tex = (report / "S1_curated_WV_BUOY.tex").read_text()
+    assert "wave buoy" in tex and "SWOT" not in tex and "KaRIn" not in tex
+    assert "strictly after 2026-11-19 at 00:00 UTC" in tex
+    images = report / "images_S1_curated_WV_BUOY"
+    for name in ("coverage", "monthly", "distribution", "swh_initial_vs_final"):
+        assert (images / f"{name}.png").stat().st_size > 1000
+    manifest = json.loads((tmp_path / "run" / "manifest.json").read_text())
+    assert manifest["report_tex"].endswith("S1_curated_WV_BUOY.tex")
+
+
+def test_the_report_names_a_catalogue_that_has_no_curated_file(tmp_path):
+    first = build_buoy_catalogue(tmp_path)
+    with_sar_times(first, [dt.datetime(2026, 11, 20, 1, 0)] * 3)
+    second = tmp_path / NAME.replace("_SV_", "_SH_")
+    second.write_bytes(first.read_bytes())
+    with_sar_times(second, [dt.datetime(2026, 11, 1, 1, 0)] * 3)
+    recipe = write_recipe(tmp_path, [("S1C", first), ("S1C", second)], extra="report = true")
+    curate_dataset.run_curate_recipe(recipe, compile_report=False)
+    tex = (tmp_path / "run" / "report" / "S1_curated_WV_BUOY.tex").read_text()
+    assert "had no row left" in tex and "S1C SH 20261119-20261119" in tex
+
+
+def test_the_files_of_one_mission_get_distinct_labels_in_the_report(tmp_path):
+    first = build_buoy_catalogue(tmp_path)
+    with_sar_times(first, [dt.datetime(2026, 11, 20, 1, 0)] * 3)
+    second = tmp_path / NAME.replace("_SV_", "_SH_")
+    second.write_bytes(first.read_bytes())
+    recipe = write_recipe(tmp_path, [("S1C", first), ("S1C", second)], extra="report = true")
+    curate_dataset.run_curate_recipe(recipe, compile_report=False)
+    tex = (tmp_path / "run" / "report" / "S1_curated_WV_BUOY.tex").read_text()
+    assert "S1C SV 2026-11" in tex and "S1C SH 2026-11" in tex
+
+
+def test_a_report_of_a_run_with_no_curated_file_is_skipped(tmp_path, capsys):
+    catalogue = build_buoy_catalogue(tmp_path)
+    with_sar_times(catalogue, [dt.datetime(2026, 11, 1, 1, 0)] * 3)
+    recipe = write_recipe(tmp_path, [("S1C", catalogue)], extra="report = true")
+    assert curate_dataset.run_curate_recipe(recipe, compile_report=False) == 0
+    assert "no curated file (no row kept): no report" in capsys.readouterr().out
+    assert not (tmp_path / "run" / "report").exists()
+
+
+def test_the_report_is_rebuilt_from_the_run_folder_with_its_html(tmp_path):
+    catalogue = build_buoy_catalogue(tmp_path)
+    curate_dataset.run_curate_recipe(write_recipe(tmp_path, [("S1C", catalogue)]))
+    assert curate_dataset.main(["--run-dir", str(tmp_path / "run"), "--no-compile",
+                                "--html"]) == 0
+    report = tmp_path / "run" / "report"
+    assert (report / "S1_curated_WV_BUOY.tex").is_file()
+    page = (report / "S1_curated_WV_BUOY_0.1.html").read_text()
+    assert "Buoy Hs (m)" in page and '"product":"buoy"' in page
+
+
+def test_the_html_report_counts_what_the_date_rule_removed(tmp_path):
+    from soba_reference_repo.html_report import build_payload
+
+    catalogue = build_buoy_catalogue(tmp_path)
+    with_sar_times(catalogue, [dt.datetime(2026, 11, 18, 23, 0), dt.datetime(2026, 11, 20, 1, 0),
+                               dt.datetime(2026, 11, 22, 5, 0)])
+    curate_dataset.run_curate_recipe(write_recipe(tmp_path, [("S1C", catalogue)]))
+    payload = build_payload(tmp_path / "run")
+    row = payload["cascade"][0]
+    assert (row["input"], row["kept"], row["manifest_kept"]) == (3, 2, 2)
+    assert row["rules"][0]["removed"] == 1
+    assert payload["data"]["kept"]["ALL"]["n"] == 2
+    assert row["catalogue"] == "S1C SV 2026-11"
 
 
 def test_the_example_recipe_is_a_valid_buoy_recipe():
