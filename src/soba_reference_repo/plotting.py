@@ -192,17 +192,35 @@ def _monthly_axes(figure, height, top, panel):
                             MONTHLY_PLOT / MONTHLY_WIDTH, panel / height])
 
 
+MONTH_LABELS_MAX = 18  # month labels shown on one axis before the labels are thinned out
+
+
+def _month_ticks(axis, labels):
+    """Month labels that do not overlap: all when few, else every k-th, turned 45 degrees."""
+    count = len(labels)
+    step = max(1, -(-count // MONTH_LABELS_MAX))
+    shown = list(range(0, count, step))
+    axis.set_xticks(shown)
+    axis.set_xticklabels([labels[i] for i in shown], rotation=45 if step > 1 or count > 9 else 0,
+                         ha="right" if step > 1 or count > 9 else "center", fontsize=8)
+
+
 def _stack(axis, table, order, colours):
-    labels = table.index.astype(str)
+    labels = list(table.index.astype(str))
+    positions = np.arange(len(labels))
     bottom = pd.Series(0, index=table.index)
     for value in order:
-        axis.bar(labels, table[value], bottom=bottom, color=colours[value], label=value)
+        axis.bar(positions, table[value], bottom=bottom, color=colours[value], label=value)
         bottom += table[value]
-    for label, total in zip(labels, bottom):
-        axis.annotate(f"{int(total):,}", (label, total), ha="center", va="bottom", fontsize=8,
+    size = 8 if len(labels) <= 36 else 6
+    for position, total in zip(positions, bottom):
+        if total == 0:
+            continue
+        axis.annotate(f"{int(total):,}", (position, total), ha="center", va="bottom", fontsize=size,
                       xytext=(0, 2), textcoords="offset points")
     axis.set_ylim(0, float(bottom.max()) * 1.15 if len(bottom) else 1)
-    axis.tick_params(axis="x", labelsize=8)
+    axis.set_xlim(-0.8, max(len(labels) - 0.2, 0.8))
+    _month_ticks(axis, labels)
     axis.grid(axis="y", alpha=0.2)
     axis.set_ylabel("Matchups")
     axis.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.02, 1.0))
@@ -211,8 +229,12 @@ def _stack(axis, table, order, colours):
 def _monthly_table(frame, mask, column):
     months = pd.to_datetime(frame["sar_time"], errors="coerce", utc=True).dt.tz_localize(
         None).dt.to_period("M")
-    return (pd.DataFrame({"month": months[mask], "group": frame[column].astype(str)[mask]})
-            .dropna().groupby(["month", "group"]).size().unstack(fill_value=0).sort_index())
+    table = (pd.DataFrame({"month": months[mask], "group": frame[column].astype(str)[mask]})
+             .dropna().groupby(["month", "group"]).size().unstack(fill_value=0).sort_index())
+    if len(table):  # every month of the period, so that a gap shows as empty months
+        table = table.reindex(pd.period_range(table.index.min(), table.index.max(), freq="M"),
+                              fill_value=0)
+    return table
 
 
 def figure_monthly(frame, path):
