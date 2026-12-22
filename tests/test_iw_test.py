@@ -92,10 +92,17 @@ def test_run_keeps_the_listed_safes_of_each_task(recipe):
     # SAFES[2] is listed for the wind only, SAFES[3] is not listed
     assert swh["sar_safe_grd"].tolist() == [SAFES[0], SAFES[0], SAFES[1]]
     # the point shared by CCI and CMEMS comes from the first input
-    assert swh["ref_swh"].tolist() == [2.0, 3.0, 4.0]
+    assert swh["alti_swh"].tolist()[:2] == [2.0, 3.0]
+    assert swh["swot_swh"].tolist()[2] == 4.0
+    # each row fills the columns of its own reference only
+    for name in ("lon", "lat", "time", "source", "swh"):
+        assert swh[f"alti_{name}"].notna().tolist() == [True, True, False]
+        assert swh[f"swot_{name}"].notna().tolist() == [False, False, True]
+    assert not [name for name in swh.columns if name.startswith("ref_")
+                and name != "ref_product"]
     assert swh["ref_product"].str.split("-").str[0].tolist() == ["CCI", "CMEMS", "PODAAC"]
-    for variable, column, value in (("wind-speed", "ref_wind_speed", 8.0),
-                                    ("wind-direction", "ref_wind_direction", 90.0)):
+    for variable, column, value in (("wind-speed", "scat_windspeed", 8.0),
+                                    ("wind-direction", "scat_winddirection", 90.0)):
         wind = pq.read_table(_output(recipe, variable)).to_pandas()
         assert wind["sar_safe_grd"].tolist() == [SAFES[1], SAFES[2]]
         assert wind[column].tolist() == [value, value]
@@ -150,9 +157,14 @@ def test_validation_rejects_a_missing_reference_value(recipe):
     create_test_dataset.main(["--recipe", str(recipe)])
     path = _output(recipe, "swh")
     table = pq.read_table(path)
-    index = table.column_names.index("ref_swh")
-    broken = table.set_column(index, table.schema.field("ref_swh"),
-                              pa.array([None, 1.0, 1.0], pa.float64()))
+    index = table.column_names.index("alti_swh")
+    broken = table.set_column(index, table.schema.field("alti_swh"),
+                              pa.array([None, 1.0, None], pa.float64()))
     pq.write_table(broken, path)
-    with pytest.raises(ValueError, match="ref_swh"):
+    with pytest.raises(ValueError, match="missing values in alti_swh"):
+        validate_test_file(path, "swh")
+    broken = table.set_column(index, table.schema.field("alti_swh"),
+                              pa.array([1.0, 1.0, 1.0], pa.float64()))
+    pq.write_table(broken, path)
+    with pytest.raises(ValueError, match="another reference"):
         validate_test_file(path, "swh")

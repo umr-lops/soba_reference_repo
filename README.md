@@ -56,7 +56,7 @@ Optional extras: `.[challenger]` (netCDF4, for the CHALLENGER and the ancillary 
 | Curated datasets (IW SWOT, IW altimeters) | `soba_curate_dataset --recipe r.toml \| --run-dir run` | [iw-alti-curation-1.0.toml](examples/iw-alti-curation-1.0.toml), [iw-swot-curation-1.0.toml](examples/iw-swot-curation-1.0.toml) |
 | Curated datasets (WV wave buoys, SAR date rules) | `soba_curate_dataset --recipe r.toml` | [buoy-curation.toml](examples/buoy-curation.toml) |
 | Curated + TEST / TARGET (SWOT, HSCAT) | `soba_create_test_dataset --recipe r.toml` | [swot-curation.toml](examples/swot-curation.toml), [hscat-curation.toml](examples/hscat-curation.toml) |
-| TEST datasets (IW: swh, wind speed, wind direction) | `soba_create_test_dataset --recipe r.toml` | [iw-test-0.1.toml](examples/iw-test-0.1.toml) |
+| TEST datasets (IW: swh, wind speed, wind direction) | `soba_create_test_dataset --recipe r.toml` | [iw-test-0.2.toml](examples/iw-test-0.2.toml) |
 | TARGET from published TEST files | `soba_create_target_dataset --test-dir d --out-dir d` | – |
 | Interactive HTML producer report | `soba_html_report --run-dir run` | – |
 | CHALLENGER | `soba_produce_challenger --recipe r.toml` | [cci-seastate-challenger.toml](examples/cci-seastate-challenger.toml) |
@@ -314,16 +314,17 @@ of already published TEST files.
 `soba_create_test_dataset` restricts the curated IW datasets to a list of GRD SAFEs (a CSV with
 the columns `sar_safe_grd` and `tasks`: `wave`, `wind` or `wave,wind`) and writes one TEST Parquet
 per variable: `swh` (altimeters and SWOT, task `wave`), `wind-speed` and `wind-direction`
-(scatterometers, task `wind`). See [examples/iw-test-0.1.toml](examples/iw-test-0.1.toml).
+(scatterometers, task `wind`). See [examples/iw-test-0.2.toml](examples/iw-test-0.2.toml).
 
 - No other filter: the curation rules were applied upstream. The manifest counts the rows per
   source and lists the SAFEs without a row.
-- A file mixes reference products, so its reference columns are `ref_*` (as in the WV TEST
-  datasets) and `ref_product` gives the product.
+- The reference columns are named after the reference: `scat_lon`, `scat_windspeed`... The `swh`
+  file mixes altimeters and SWOT: it has the `alti_*` and the `swot_*` columns, and a row fills
+  only those of its own reference. `ref_product` gives the product.
 - `primary_key` is unique: when two products share one (the same altimeter point in the CCI and
   CMEMS databases), the row of the first one in `inputs` is kept.
 - `sar_path_*` are looked up again under `[archives]`; empty when the SAFE is not there.
-- `ref_geometry` is written empty: the curated datasets have no footprint of the reference.
+- `<ref>_geometry` is written empty: the curated datasets have no footprint of the reference.
 - Each Parquet has an interactive page, `report/<name>.html`.
 
 ## CHALLENGER

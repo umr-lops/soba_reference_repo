@@ -1,14 +1,16 @@
-# S1 IW reference TEST datasets v0.1: IW-wave (swh: altimeters + SWOT KaRIn) and IW-wind
+# S1 IW reference TEST datasets v0.2: IW-wave (swh: altimeters + SWOT KaRIn) and IW-wind
 # (wind speed, wind direction: scatterometers).
-# Run: soba_create_test_dataset --recipe s1-iw-test-recipe_0.1.toml   (relative paths: this file)
+# Run: soba_create_test_dataset --recipe s1-iw-test-recipe_0.2.toml   (relative paths: this file)
 # Source: the curated IW datasets v1.0. Kept rows: GRD SAFE listed in the CSV (columns
 # sar_safe_grd and tasks) for the task of the variable: "wave" or "wind".
 # The list has dual-pol VV+VH (DV) SAFEs only. SWOT D2 is not an input: no SAFE listed for the
 # task "wave" has a D2 row.
+# v0.2: reference columns named after the reference (alti_*, swot_*, scat_*) instead of ref_*;
+# SAR paths looked up again. Same rows as v0.1.
 kind = "iw-test"
-production_date = "20261222"
-version = "0.1"
-output_dir = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/test/s1-iw/iw_test_20261222"   # must not exist
+production_date = "20261223"
+version = "0.2"
+output_dir = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/test/s1-iw/iw_test_20261223"   # must not exist
 safe_list = "s1-iw-test-scored_safes_0.1.csv"
 safe_list_sha256 = "be0d67c07b1f1d37ce3212466645f6ad2f8d0ed01790f052aeb25a068fd8c3af"
 
