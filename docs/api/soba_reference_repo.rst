@@ -9,6 +9,7 @@ Submodules
 
    soba_reference_repo.create_test_dataset
    soba_reference_repo.dataset_validator
+   soba_reference_repo.iw_test
    soba_reference_repo.pdf_support
    soba_reference_repo.swot_test
    soba_reference_repo.validator

@@ -1,0 +1,80 @@
+# S1 IW reference TEST datasets v0.2: IW-wave (swh: altimeters + SWOT KaRIn) and IW-wind
+# (wind speed, wind direction: scatterometers).
+# Run: soba_create_test_dataset --recipe s1-iw-test-recipe_0.2.toml   (relative paths: this file)
+# Source: the curated IW datasets v1.0. Kept rows: GRD SAFE listed in the CSV (columns
+# sar_safe_grd and tasks) for the task of the variable: "wave" or "wind".
+# The list has dual-pol VV+VH (DV) SAFEs only. SWOT D2 is not an input: no SAFE listed for the
+# task "wave" has a D2 row.
+# v0.2: reference columns named after the reference (alti_*, swot_*, scat_*) instead of ref_*;
+# SAR paths looked up again. Same rows as v0.1.
+kind = "iw-test"
+production_date = "20261223"
+version = "0.2"
+output_dir = "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/test/s1-iw/iw_test_20261223"   # must not exist
+safe_list = "s1-iw-test-scored_safes_0.1.csv"
+safe_list_sha256 = "be0d67c07b1f1d37ce3212466645f6ad2f8d0ed01790f052aeb25a068fd8c3af"
+
+# sar_path_* are looked up again at production (SAFEs are downloaded after the curation).
+[archives]
+ocn = "/legacy/project/cersat/public/provider/esa/satellite/l2"
+l1 = ["/legacy/project/cersat/public/cache/project/mpc-sentinel1/data/esa",
+      "/scale/project/lops-siam-sentinel1-workbench/data/esa"]
+
+# inputs: in priority order. The CCI and CMEMS databases hold some of the same altimeter points
+# (same primary_key); the CCI Sea State v5 row (reprocessed, quality level 3) is kept.
+[[datasets]]
+variable = "swh"
+inputs = [
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200701_20251231_20261204_DV_CCI-SEA-STATE-ALTI-L2-V5_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211222_20261204_DV_CCI-SEA-STATE-ALTI-L2-V5_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250506_20251231_20261204_DV_CCI-SEA-STATE-ALTI-L2-V5_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200630_20260629_20261204_DV_CMEMS-WAV-L3-ALTI-TAC_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211223_20261204_DV_CMEMS-WAV-L3-ALTI-TAC_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250506_20261201_20261204_DV_CMEMS-WAV-L3-ALTI-TAC_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261201_20261204_DV_CMEMS-WAV-L3-ALTI-TAC_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20230405_20260629_20261204_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250514_20261116_20261204_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260608_20261116_20261204_DV_PODAAC-SWOT-KARIN-L2-WINDWAVE-D0_1.0.parquet",
+]
+
+[[datasets]]
+variable = "wind-speed"
+inputs = [
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200630_20260629_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211223_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250506_20261213_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200701_20260629_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211222_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250507_20261212_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200701_20260629_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211222_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250506_20261212_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200710_20260629_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20201231_20211222_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250507_20261212_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+]
+
+[[datasets]]
+variable = "wind-direction"
+inputs = [
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200630_20260629_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211223_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250506_20261213_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-HSCAT-HY2-25km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200701_20260629_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211222_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250507_20261212_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-25KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200701_20260629_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20200630_20211222_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250506_20261212_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-12.5km_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1A/S1A_curated_IW_20200710_20260629_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1B/S1B_curated_IW_20201231_20211222_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1C/S1C_curated_IW_20250507_20261212_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+  "/scale/project/lops-siam-sentinel1-workbench/data/ifremer/coaligned_datasets/curated/S1D/S1D_curated_IW_20260603_20261213_20261215_DV_KNMI-ASCAT-METOP-5.7KM_1.0.parquet",
+]

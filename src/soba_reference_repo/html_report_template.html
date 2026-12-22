@@ -112,7 +112,7 @@ function table(header, rows, numeric = []) {
 function init() {
   $("title").textContent = P.title;
   $("subtitle").textContent = `version ${P.version} · production date ${P.production_date} · ` +
-    (P.curated ? "curated dataset" : "coaligned catalogue") + ` · ${P.files.length} files`;
+    (P.kind || (P.curated ? "curated dataset" : "coaligned catalogue")) + ` · ${P.files.length} files`;
   const kept = P.data.kept.ALL.n, input = P.curated ? P.data.input.ALL.n : null;
   const tiles = [["rows" + (P.curated ? " kept" : ""), fmt(kept)]];
   if (P.curated) tiles.push(["rows before curation", fmt(input)], ["removed", `${fmt(input - kept)} (${pct(input - kept, input)})`]);
