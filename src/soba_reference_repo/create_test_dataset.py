@@ -1,4 +1,4 @@
-"""Create SWOT WV and HSCAT reference TEST/TARGET datasets from TOML recipes."""
+"""Create SWOT WV and HSCAT TEST/TARGET, and IW TEST, datasets from TOML recipes."""
 
 from __future__ import annotations
 
@@ -13,6 +13,10 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.recipe is None:
         parser.error("--recipe is required")
+    from .iw_test import is_iw_test_recipe, run_iw_test_recipe
+
+    if is_iw_test_recipe(args.recipe):
+        return run_iw_test_recipe(args.recipe)
     from .curation import read_recipe
 
     recipe = read_recipe(args.recipe)
