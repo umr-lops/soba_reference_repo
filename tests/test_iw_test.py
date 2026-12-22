@@ -7,10 +7,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import create_test_dataset
-from soba_reference_repo.iw_test import (
-    output_columns, read_recipe, read_safe_list, validate_test_file,
-)
+from soba_reference_repo import create_target_dataset, create_test_dataset, validator
+from soba_reference_repo.iw_test import output_columns, read_recipe, read_safe_list
+from soba_reference_repo.product_format import validate_product
 
 SAFES = [
     f"S1A_IW_GRDH_1SDV_2025020{day}T071250_2025020{day}T071319_057728_071DD2_C5A{day}.SAFE"
@@ -161,10 +160,61 @@ def test_validation_rejects_a_missing_reference_value(recipe):
     broken = table.set_column(index, table.schema.field("alti_swh"),
                               pa.array([None, 1.0, None], pa.float64()))
     pq.write_table(broken, path)
-    with pytest.raises(ValueError, match="missing values in alti_swh"):
-        validate_test_file(path, "swh")
+    with pytest.raises(ValueError, match="1 missing values in alti_swh"):
+        validate_product(path)
     broken = table.set_column(index, table.schema.field("alti_swh"),
                               pa.array([1.0, 1.0, 1.0], pa.float64()))
     pq.write_table(broken, path)
     with pytest.raises(ValueError, match="another reference"):
-        validate_test_file(path, "swh")
+        validate_product(path)
+
+
+def test_target_of_a_mixed_test(recipe, capsys):
+    create_test_dataset.main(["--recipe", str(recipe)])
+    run, out = recipe.parent / "run", recipe.parent / "target"
+    assert create_target_dataset.main(
+        ["--test-dir", str(run), "--out-dir", str(out), "--html"]) == 0
+    swh = pq.read_table(out / "S1_target_dataset_IW_20261222_swh_0.1.parquet")
+    assert swh.column_names == [
+        "primary_key", "sar_safe_grd", "sar_safe_slc", "sar_safe_ocn",
+        "alti_lon", "alti_lat", "alti_time", "swot_lon", "swot_lat", "swot_time"]
+    assert swh["alti_lon"].to_pylist() == [1.0, 2.0, None]
+    assert swh["swot_lon"].to_pylist() == [None, None, 1.0]
+    wind = pq.read_table(out / "S1_target_dataset_IW_20261222_wind-speed_0.1.parquet")
+    assert not [name for name in wind.column_names if "wind" in name]
+    assert (out / "report/S1_target_dataset_IW_20261222_swh_0.1.html").is_file()
+    # the validator picks the contract of the IW files by itself, several at a time
+    capsys.readouterr()
+    assert validator.main(["--type", "target", "--file", *map(str, out.glob("*.parquet"))]) == 0
+    assert "3/3 TARGET file(s) passed" in capsys.readouterr().out
+    assert validator.main(["--type", "test", "--file", *map(str, run.glob("*.parquet"))]) == 0
+    with pytest.raises(SystemExit) as error:
+        validator.main(["--type", "target", "--file", str(_output(recipe, "swh"))])
+    assert error.value.code == 1
+
+
+def test_a_target_never_holds_the_reference_value(recipe):
+    create_test_dataset.main(["--recipe", str(recipe)])
+    table = pq.read_table(_output(recipe, "wind-speed"))
+    path = recipe.parent / "S1_target_dataset_IW_20261222_wind-speed_0.1.parquet"
+    pq.write_table(table.select(["primary_key", "sar_safe_grd", "sar_safe_slc", "sar_safe_ocn",
+                                 "scat_lon", "scat_lat", "scat_time", "scat_windspeed"]), path)
+    with pytest.raises(ValueError, match="unexpected columns"):
+        validate_product(path)
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda t: t.drop_columns(["ref_product"]), "missing columns"),
+    (lambda t: pa.concat_tables([t, t]), "repeated primary_key"),
+    (lambda t: t.replace_schema_metadata({}), "global attributes"),
+    (lambda t: t.set_column(t.column_names.index("ref_product"), "ref_product",
+                            pa.array(["PODAAC-SWOT-KARIN-L2-WINDWAVE-D0"] * 3)), "disagree"),
+    (lambda t: t.set_column(t.column_names.index("sar_time"), "sar_time",
+                            pa.array(["x"] * 3)), "timestamp"),
+])
+def test_validation_errors(recipe, change, message):
+    create_test_dataset.main(["--recipe", str(recipe)])
+    path = _output(recipe, "swh")
+    pq.write_table(change(pq.read_table(path)), path)
+    with pytest.raises(ValueError, match=message):
+        validate_product(path)

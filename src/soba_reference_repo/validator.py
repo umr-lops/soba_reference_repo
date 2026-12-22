@@ -1,6 +1,7 @@
 """Read-only validation of individual SOBA Parquets.
 
-TEST, TARGET and CHALLENGER product files (SWOT, SCAT), and coaligned
+TEST, TARGET and CHALLENGER product files (SWOT, SCAT, or mixed references: every IW file and
+the WV files from 0.2 on, see ``product_format``), and coaligned
 CATALOGUE / CURATED datasets (any reference, see ``dataset_validator``).
 """
 
@@ -14,6 +15,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .dataset_validator import DATASET_TYPES, print_report, validate_dataset
+from .product_format import NAME_RE, validate_product
 from .swot_test import TARGET_COLUMNS, TEST_COLUMNS, validate_swot_file
 from .hscat_test import output_columns, validate_scat_file
 
@@ -128,14 +130,22 @@ def main(argv=None) -> int:
                         help="role of the Parquet supplied with --file")
     parser.add_argument("--file", type=Path, required=True, nargs="+",
                         help="Parquet(s) to validate (read-only); several files are "
-                             "accepted for --type catalogue/curated")
+                             "accepted for --type catalogue/curated and mixed TEST/TARGET")
     parser.add_argument(
-        "--reference", default="swot", choices=("swot", "scat"),
-        help="reference contract (default: swot; SCAT supports TEST/TARGET only)",
+        "--reference", default=None, choices=("swot", "scat", "mixed"),
+        help="TEST/TARGET contract: mixed (one column set per reference; default for IW files), "
+             "swot (default for the others) or scat (TEST/TARGET only)",
     )
     args = parser.parse_args(argv)
     if args.file_type in DATASET_TYPES:
         return _validate_datasets(parser, args.file, args.file_type)
+    if args.reference is None:
+        iw = all("_dataset_IW_" in path.name for path in args.file)
+        args.reference = "mixed" if iw and args.file_type in ("test", "target") else "swot"
+    if args.reference == "mixed":
+        if args.file_type not in ("test", "target"):
+            parser.error("--reference mixed supports --type test and target only")
+        return _validate_mixed(parser, args.file, args.file_type)
     if len(args.file) != 1:
         parser.error(f"--type {args.file_type} validates one file at a time")
     args.file = args.file[0]
@@ -146,6 +156,28 @@ def main(argv=None) -> int:
     except (ValueError, OSError) as error:
         parser.exit(1, f"validation failed: {error}\n")
     print(f"{args.file_type.upper()} validation passed")
+    return 0
+
+
+def _validate_mixed(parser, paths, file_type) -> int:
+    """Validate TEST / TARGET files with one column set per reference; exit 1 on a failure."""
+    failed = 0
+    for path in paths:
+        print(f"\n{file_type.upper()}: {path}")
+        try:
+            match = NAME_RE.fullmatch(path.name)
+            if match and (match.group(1) == "target") != (file_type == "target"):
+                raise ValueError(f"the file name is not a {file_type.upper()} one")
+            for warning in validate_product(path):
+                print(f"  [WARN] {warning}")
+            print(f"  [PASS] {pq.read_metadata(path).num_rows:,} rows: file name, columns, types, "
+                  "missing values, one reference per row, primary keys, global attributes")
+        except (ValueError, OSError) as error:
+            print(f"  [FAIL] {error}")
+            failed += 1
+    print(f"\n{len(paths) - failed}/{len(paths)} {file_type.upper()} file(s) passed")
+    if failed:
+        parser.exit(1, f"validation failed: {failed} file(s)\n")
     return 0
 
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-SPEC_VERSION = "1.7.0"
+SPEC_VERSION = "1.9.0"
 
 # <refproductname> of the file names (spec, naming convention). SWOT carries the release of the
 # run (D0, D2, ...).
