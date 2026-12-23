@@ -305,6 +305,22 @@ def _qd_context(run_dir, recipe, rules_by_key):
     return {"qd_flagged": load_flagged_safe_basenames(qd)}
 
 
+def _metric_tables_context(manifest):
+    """Reload the metric tables a run used, to replay its rules; refuse a table that changed."""
+    recorded = manifest.get("metric_tables")
+    if not recorded:
+        return {}
+    from .curation import load_metric_tables
+
+    specs = {name: {key: info[key] for key in ("group_by", "min_count", "untested")}
+             | {"path": Path(info["path"])} for name, info in recorded.items()}
+    tables = load_metric_tables(specs)
+    for name, table in tables.items():
+        if table["sha256"] != recorded[name]["sha256"]:
+            raise ValueError(f"metric table {name} changed since the run: {table['path']}")
+    return {"metric_tables": tables}
+
+
 def _rules_key(mission, path) -> tuple[str, str]:
     """Catalogue identity robust to relative / absolute recipe paths."""
     return mission, Path(path).name
@@ -335,7 +351,10 @@ def build_payload(run_dir, previous_run=None) -> dict:
     cascade = []
     rules_by_key = {_rules_key(item["mission"], item["path"]): item.get("rules", [])
                     for item in recipe.get("catalogues", [])}
-    context = _qd_context(run_dir, recipe, rules_by_key) if curated else None
+    context = None
+    if curated:
+        context = {**(_qd_context(run_dir, recipe, rules_by_key) or {}),
+                   **_metric_tables_context(manifest)} or None
     if curated:
         groups.append({"id": "input", "label": "Source catalogue rows (before curation)"})
         data["input"], frames["input"] = {}, []
@@ -353,7 +372,7 @@ def build_payload(run_dir, previous_run=None) -> dict:
             recipe_rules = rules_by_key.get(_rules_key(source["mission"], source["path"]), [])
             rules = [rule for rule in resolve_rules(recipe_rules, include_defaults=False)
                      if rule.get("enabled", True)]
-            needed = list(dict.fromkeys(base_columns + sorted(_rule_columns(rules))))
+            needed = list(dict.fromkeys(base_columns + sorted(_rule_columns(rules, context))))
             frame = _read(source["path"], needed).reset_index(drop=True)
             removed = _replay_removed(frame, rules, context)
             dropped = [index for part in removed.values() for index in part]

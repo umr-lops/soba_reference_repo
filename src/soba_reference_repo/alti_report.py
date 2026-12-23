@@ -313,7 +313,7 @@ def plot_alti_split_figures(curated: pd.DataFrame, figures_dir) -> dict[str, Pat
     return paths
 
 
-def _rule_columns(rules) -> set[str]:
+def _rule_columns(rules, context=None) -> set[str]:
     cols = set()
     for rule in rules:
         if not rule.get("enabled", True):
@@ -328,6 +328,10 @@ def _rule_columns(rules) -> set[str]:
                 operand = clause[2]
                 if isinstance(operand, list):
                     cols.add(operand[0])
+            elif clause[1] == "metric_abs_lt":
+                table = ((context or {}).get("metric_tables") or {}).get(clause[2][0])
+                for item in (table or {}).get("group_by", []):
+                    cols.add(item.split(":")[0])
     return cols
 
 

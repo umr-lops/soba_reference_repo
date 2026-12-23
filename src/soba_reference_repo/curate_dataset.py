@@ -16,7 +16,8 @@ import json
 import shutil
 from pathlib import Path
 
-from .curation import curated_filename, read_recipe, resolve_rules, write_curated
+from .curation import (check_metric_clauses, curated_filename, describe_metric_tables,
+                       load_metric_tables, read_recipe, resolve_rules, write_curated)
 
 
 def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run=None) -> int:
@@ -49,17 +50,23 @@ def run_curate_recipe(recipe_path, compile_report=None, html=False, previous_run
 
         context["qd_flagged"] = load_flagged_safe_basenames(recipe["quality_disclaimers"])
 
+    if recipe["metric_tables"]:
+        context["metric_tables"] = load_metric_tables(recipe["metric_tables"])
+
     catalogues = sorted(recipe["catalogues"], key=lambda item: (item["mission"], item["path"].name))
     for item in catalogues:
         name = curated_filename(item["path"], recipe["production_date"], recipe["version"])
         item["curated_name"] = name
         item["resolved_rules"] = resolve_rules(item.get("rules", []), include_defaults=False)
+        check_metric_clauses(item["resolved_rules"], context.get("metric_tables", {}))
 
     root.mkdir(parents=True)
     shutil.copyfile(recipe_path, root / "recipe.toml")
     manifest = {"status": "running", "reference": recipe["reference"], "mode": recipe["mode"],
                 "version": recipe["version"], "production_date": recipe["production_date"],
                 "sources": []}
+    if context.get("metric_tables"):
+        manifest["metric_tables"] = describe_metric_tables(context["metric_tables"])
     try:
         for item in catalogues:
             target = root / "curated" / item["mission"] / item["curated_name"]

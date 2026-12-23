@@ -105,6 +105,35 @@ Missing or blank imagette identities are excluded before grouping; the run logs
 and manifest record their count separately. Malformed non-empty identities
 raise an error with example values. This does not change the source catalogue.
 
+Rule on a metric of a variable against a reference
+--------------------------------------------------
+
+``metric_abs_lt`` drops the groups of rows (for example a buoy in a year) whose bias, RMSE or any
+other metric of a variable against a reference is too large. The metrics are not computed during
+the curation: they come from a small Parquet table, one row per group, with the key columns, a
+``count`` column and one column per metric. Declare the table in the recipe and name it in the
+clause::
+
+   [metric_tables.ww3]
+   path = "buoy_year_swh_vs_ww3_0.1.parquet"      # relative to the recipe
+   group_by = ["platform_id_buoy", "ref_time:year"]
+   min_count = 30        # groups with fewer points are untested
+   untested = "keep"     # or "drop": what happens to untested rows
+
+   [[catalogues.rules]]
+   id = "ww3_agreement"
+   name = "Hs agrees with WW3"
+   clauses = [["swh_buoy", "metric_abs_lt", ["ww3", "bias", 0.45]],
+              ["swh_buoy", "metric_abs_lt", ["ww3", "rmse", 0.45]]]
+
+``group_by`` lists catalogue columns; ``column:year`` is the year of a time column. The table
+holds the same keys under the names ``platform_id_buoy`` and ``ref_time_year``. A row is kept when
+the absolute value of the metric of its group is strictly below the threshold. Rows of a group
+that is not in the table, or has fewer than ``min_count`` points, are untested. The manifest
+records the table (path, sha256, settings and its Parquet attributes) and each step counts the
+tested, rejected and untested rows. A rule that names an unknown table or metric stops the run
+before any file is written. Only ``soba_curate_dataset`` loads ``[metric_tables]``.
+
 Curated reports
 ---------------
 
