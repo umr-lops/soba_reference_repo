@@ -7,10 +7,10 @@ import pytest
 from matplotlib import pyplot as plt
 from matplotlib.colors import to_hex
 
-from soba_reference_repo import swot_test
-from soba_reference_repo.create_test_dataset import main as cli_main
-from soba_reference_repo.validator import main as validator_main
-from soba_reference_repo.swot_test import (
+from soba_reference_repo.benchmark import swot as swot_test
+from soba_reference_repo.benchmark.create_test import main as cli_main
+from soba_reference_repo.validation.benchmark import main as validator_main
+from soba_reference_repo.benchmark.swot import (
     build_swot_test_frames,
     compile_swot_pdf,
     read_swot_catalogue,

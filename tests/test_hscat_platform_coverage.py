@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
-from soba_reference_repo.hscat_report import plot_hscat_figures
+from soba_reference_repo.reports.hscat import plot_hscat_figures
 from test_hscat_pipeline import hscat_source
 
 

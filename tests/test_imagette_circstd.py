@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 from soba_reference_repo.curation import curate_frame, resolve_rules
-from soba_reference_repo.create_test_dataset import main as cli_main
+from soba_reference_repo.benchmark.create_test import main as cli_main
 from test_hscat_pipeline import hscat_source, recipe_text
 
 SAFE = "S1A_WV_SLC__1SSV_20260101T000000_20260101T000100_000001_000001_ABCD.SAFE"
@@ -171,7 +171,8 @@ def test_cli_group_rule_native_curated_and_duplicate_policy(tmp_path, variable):
         'id = "ecmwf_scat_direction_difference"\nenabled = false')
     recipe.write_text(text.replace('"windspeed"', f'"{variable}"') + GROUP_TOML)
     result = subprocess.run(
-        [sys.executable, "-m", "soba_reference_repo.create_test_dataset", "--recipe", str(recipe)],
+        [sys.executable, "-m", "soba_reference_repo.benchmark.create_test",
+         "--recipe", str(recipe)],
         capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr

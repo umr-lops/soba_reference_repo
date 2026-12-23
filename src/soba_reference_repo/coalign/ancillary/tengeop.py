@@ -15,7 +15,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import Source
+from soba_reference_repo.coalign.ancillary import Source
 
 # short_label of the classifier model: the ten TenGeoP classes.
 CLASSES = frozenset("AF BS IB LWA MCC OF POS RC SI WS".split())
@@ -49,11 +49,22 @@ class TenGeoP:
                 self.missing_summaries += 1
                 self._cache[slc_safe] = {}
             else:
-                self._cache[slc_safe] = {
-                    int(node.get("value")): node
-                    for node in ET.parse(path).getroot().find("imagettes")
-                }
+                self._cache[slc_safe] = self._read(path)
         return self._cache[slc_safe]
+
+    @staticmethod
+    def _read(path: Path) -> dict:
+        """The ``<imagette>`` nodes of a classifier summary, by imagette number."""
+        imagettes = ET.parse(path).getroot().find("imagettes")
+        if imagettes is None:
+            raise ValueError(f"no <imagettes> element in the TenGeoP summary {path}")
+        nodes: dict[int, ET.Element] = {}
+        for node in imagettes:
+            number = node.get("value")
+            if number is None:
+                raise ValueError(f"an <imagette> without a value attribute in {path}")
+            nodes[int(number)] = node
+        return nodes
 
     def lookup(self, slc_safe: str, imagette: int) -> tuple:
         """``(class_1, pos_1)``, or ``(None, None)`` when the imagette has no valid class."""

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "soba_reference_repo"
 version = "0.3.0"
-description = "Recipe-driven SOBA reference TEST/TARGET dataset exporter"
+description = "Recipe-driven SOBA reference datasets for SAR missions (Sentinel-1, RCM): co-aligned catalogues, curated, TEST/TARGET, CHALLENGER"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -30,17 +30,19 @@ iw = ["cdsodatacli>=2026.11.27"]
 docs = ["sphinx", "furo", "myst-parser"]
 
 [project.scripts]
-soba_create_test_dataset = "soba_reference_repo.create_test_dataset:main"
-soba_reference_repo = "soba_reference_repo.create_test_dataset:main"
-soba_curate_dataset = "soba_reference_repo.curate_dataset:main"
-soba_catalogue_report = "soba_reference_repo.catalogue_report:main"
-soba_iw_catalogue_report = "soba_reference_repo.iw_catalogue_report:main"
-soba_html_report = "soba_reference_repo.html_report:main"
-soba_validate_parquets = "soba_reference_repo.validator:main"
+soba_create_test_dataset = "soba_reference_repo.benchmark.create_test:main"
+soba_reference_repo = "soba_reference_repo.benchmark.create_test:main"
+soba_curate_dataset = "soba_reference_repo.curation.run:main"
+soba_catalogue_report = "soba_reference_repo.reports.wv_catalogue:main"
+soba_wv_catalogue_report = "soba_reference_repo.reports.wv_catalogue:main"   # beside iw / rcm
+soba_iw_catalogue_report = "soba_reference_repo.reports.grd_catalogue:main"
+soba_rcm_catalogue_report = "soba_reference_repo.reports.rcm_catalogue:main"
+soba_html_report = "soba_reference_repo.reports.html:main"
+soba_validate_parquets = "soba_reference_repo.validation.benchmark:main"
 soba_build_coalign = "soba_reference_repo.coalign.recipe:main"
-soba_produce_challenger = "soba_reference_repo.challenger:main"
-soba_create_target_dataset = "soba_reference_repo.create_target_dataset:main"
-soba_rename_test_references = "soba_reference_repo.rename_test_references:main"
+soba_produce_challenger = "soba_reference_repo.benchmark.challenger:main"
+soba_create_target_dataset = "soba_reference_repo.benchmark.create_target:main"
+soba_rename_test_references = "soba_reference_repo.benchmark.rename_test_references:main"
 
 [project.urls]
 Repository = "https://github.com/umr-lops/soba_reference_repo"
@@ -64,8 +66,92 @@ line-length = 100
 extend-exclude = ["assets"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W"]
+select = ["E", "F", "W", "TID252"]   # TID252: no relative import
+
+[tool.ruff.lint.flake8-tidy-imports]
+# Import the package by name (from soba_reference_repo.x import y), never from "." or "..".
+ban-relative-imports = "all"
 
 [tool.ruff.lint.per-file-ignores]
 # Long LaTeX template lines are kept intact inside the generated report string.
-"src/soba_reference_repo/hscat_test.py" = ["E501"]
+"src/soba_reference_repo/benchmark/hscat.py" = ["E501"]
+
+[tool.mypy]
+# `mypy` (and `pixi run lint`) checks the package; it reports no errors, keep it at zero.
+files = ["src/soba_reference_repo"]
+ignore_missing_imports = true   # pandas, pyarrow, netCDF4... ship no type hints
+
+# Development environment: `pixi install`, then `pixi run test` / `pixi run lint`.
+# The package itself is installed editable from this checkout (pypi-dependencies below).
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[tool.pixi.dependencies]
+python = ">=3.11"
+numpy = "*"
+pandas = "*"
+pyarrow = "*"
+matplotlib = "*"
+
+[tool.pixi.pypi-dependencies]
+soba_reference_repo = { path = ".", editable = true }
+
+# Only the environment's packages: an older copy in ~/.local/lib/pythonX.Y (pip --user) would
+# otherwise be imported first (platformdirs 4.3 there breaks pytest on 3.11).
+[tool.pixi.activation.env]
+PYTHONNOUSERSITE = "1"
+
+[tool.pixi.feature.dev.dependencies]
+pytest = "*"
+pytest-cov = "*"
+ruff = "*"
+mypy = "*"
+pre-commit = "*"
+
+# The oldest Python of requires-python: CI runs the tests on it too (`pixi run -e py311 test`).
+[tool.pixi.feature.py311.dependencies]
+python = "3.11.*"
+
+[tool.pixi.feature.challenger.dependencies]
+netcdf4 = "*"
+
+[tool.pixi.feature.iw.pypi-dependencies]
+cdsodatacli = ">=2026.11.27"
+
+# Report PDFs: pdflatex is not on conda-forge in a usable form, tectonic is the fallback pdf_support uses.
+[tool.pixi.feature.pdf.dependencies]
+tectonic = "*"
+
+[tool.pixi.feature.docs.dependencies]
+sphinx = "*"
+furo = "*"
+myst-parser = "*"
+
+[tool.pixi.feature.docs.tasks]
+docs = "sphinx-build -b html -W docs docs/_build/html"
+
+# Wheel and sdist in dist/ (`pixi run -e build dist`). `check-dist` also installs the wheel in a
+# temporary virtual environment, outside the checkout, and runs the package from it.
+[tool.pixi.feature.build.dependencies]
+python = ">=3.11"
+python-build = "*"
+
+[tool.pixi.feature.build.activation.env]
+PYTHONNOUSERSITE = "1"   # the build environment has no default feature
+
+[tool.pixi.feature.build.tasks]
+dist = "rm -rf dist && python -m build"
+check-dist = { cmd = "python .github/scripts/check_wheel.py dist", depends-on = ["dist"] }
+
+[tool.pixi.environments]
+default = { features = ["dev", "challenger", "iw"], solve-group = "default" }
+py311 = { features = ["dev", "challenger", "py311"] }
+pdf = { features = ["dev", "challenger", "iw", "pdf"], solve-group = "default" }
+docs = { features = ["docs"], solve-group = "default" }
+build = { features = ["build"], no-default-feature = true }
+
+[tool.pixi.tasks]
+test = "python -m pytest"
+lint = "ruff check . && mypy"
+precommit = "pre-commit run --all-files --show-diff-on-failure"

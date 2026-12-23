@@ -7,7 +7,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from soba_reference_repo.alti_report import build_alti_run_report, plot_alti_figures
+from soba_reference_repo.reports.alti import build_alti_run_report, plot_alti_figures
 
 CCI = "CCI-SEATSTATE_ALTI_L2P-V5"
 CMEMS = "CMEMS-ALTI-L3-VAVH"
@@ -70,7 +70,7 @@ def _build_alti_run(tmp_path):
 
 
 def test_doc_release_date_uses_real_release_dates():
-    from soba_reference_repo.curated_report import _doc_release_date
+    from soba_reference_repo.reports.curated import _doc_release_date
     # HSCAT/SWOT keep their real /scale release date; ALTI uses the production date.
     assert _doc_release_date("HSCAT", "20261014") == "2026-10-16"
     assert _doc_release_date("SWOT", "20261014") == "2026-10-16"
@@ -78,7 +78,7 @@ def test_doc_release_date_uses_real_release_dates():
 
 
 def test_source_label_disambiguates_duplicate_mission():
-    from soba_reference_repo.curated_report import _source_label
+    from soba_reference_repo.reports.curated import _source_label
     cci = _source_label({"mission": "S1A",
                          "curated_path": "S1A_curated_WV_20150319_20251231_20261101_"
                                          "SV_CCI-SEATSTATE_ALTI_L2P-V5_2.0.parquet"})
@@ -142,7 +142,7 @@ def test_build_alti_run_report_two_sources_one_document(tmp_path):
 
 
 def test_cci_is_recognised_under_the_published_and_spec_names():
-    from soba_reference_repo.alti_report import _database_of
+    from soba_reference_repo.reports.alti import _database_of
 
     for product in ("CCI-SEATSTATE_ALTI_L2P-V5", "CCI-SEA-STATE-ALTI-L2-V5"):
         assert _database_of(f"S1A_curated_WV_20200101_20200301_20261117_SV_{product}_5.0.parquet") \

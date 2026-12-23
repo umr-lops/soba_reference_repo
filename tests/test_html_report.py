@@ -5,7 +5,7 @@ import re
 
 import pandas as pd
 
-from soba_reference_repo import html_report
+from soba_reference_repo.reports import html as html_report
 
 CCI = "ESACCI-SEASTATE-L2P-SWH-SARAL-20200107T010203-fv01.nc"
 CMEMS = "global_vavh_l3_rt_h2b_20230219T090000_20230219T120000_20230220T220742.nc"
@@ -131,7 +131,8 @@ def test_compare_with_previous(tmp_path):
 
 
 def test_curate_dataset_html_flag_on_run_dir(tmp_path, monkeypatch):
-    from soba_reference_repo import alti_report, curate_dataset
+    from soba_reference_repo.reports import alti as alti_report
+    from soba_reference_repo.curation import run as curate_dataset
 
     run = _curated_run(tmp_path)
     monkeypatch.setattr(alti_report, "build_alti_run_report",

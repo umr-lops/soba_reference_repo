@@ -20,8 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import Source
-from .grid import nearest_index
+from soba_reference_repo.coalign.ancillary import Source
+from soba_reference_repo.coalign.ancillary.grid import nearest_index
 
 COLUMN = "imerg_rainrate"
 UNITS = ("mm/hr", "mm/h", "mm h-1")

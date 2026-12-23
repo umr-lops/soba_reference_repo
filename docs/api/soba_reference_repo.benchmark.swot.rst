@@ -1,7 +1,7 @@
-soba_reference_repo.product_format module
+soba_reference_repo.benchmark.swot module
 =========================================
 
-.. automodule:: soba_reference_repo.product_format
+.. automodule:: soba_reference_repo.benchmark.swot
    :members:
    :show-inheritance:
    :undoc-members:

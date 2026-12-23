@@ -6,14 +6,15 @@ production_date = "20261126"            # YYYYMMDD
 version = "0.1"                         # X.Y, in the file names
 start = "2026-11-24"                    # first matched day, inclusive
 end = "2026-11-24"                      # last matched day, inclusive
-# Folders under stac_root; the reference product is read from each day's manifest.
+# Folders under stac_root (s1/ for Sentinel-1, rcm/ for RCM); the reference product is read from
+# each day's manifest.
 products = [
-  "scat/hscat_hy-2b_25km",
-  "scat/hscat_hy-2c_25km",
-  "alti/cmems",
-  "swot",
+  "s1/scat/hscat_hy-2b_25km",
+  "s1/scat/hscat_hy-2c_25km",
+  "s1/alti/cmems",
+  "s1/swot",
 ]
-# satellites = ["S1C", "S1D"]           # default: every satellite found
+# sar_missions = ["S1C", "S1D"]        # default: every satellite found
 
 # Every ancillary data path used by the catalogues. A listed path must exist.
 [ancillary]

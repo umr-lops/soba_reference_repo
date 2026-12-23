@@ -19,9 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
-from . import Source
-from .ecmwf import hour_of
-from .grid import nearest_index
+from soba_reference_repo.coalign.ancillary import Source
+from soba_reference_repo.coalign.ancillary.ecmwf import hour_of
+from soba_reference_repo.coalign.ancillary.grid import nearest_index
 
 HS, TP = "WW3_Hs", "WW3_Tp"
 EPOCH = datetime(1990, 1, 1)  # the files count days since 1990-01-01

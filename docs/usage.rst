@@ -1,9 +1,12 @@
 Install and run
 ===============
 
-Install the package in a Python 3.11+ environment::
+From a checkout, install the pixi environment of ``pyproject.toml``::
 
-   python -m pip install -e .
+   pixi install
+
+and run each command through it (``pixi run soba_create_test_dataset ...``). Without
+pixi, install the package in a Python 3.11+ environment with ``python -m pip install -e .``
 
 Create a reference pair
 -----------------------
@@ -14,7 +17,7 @@ point each ``[[catalogues]]`` path to a WV co-aligned Parquet, and choose a new
 
    soba_create_test_dataset --recipe path/to/recipe.toml
 
-The recipe selects SWOT WV or HSCAT. ALTI is not supported. ``soba_reference_repo`` remains an alias for the same command. The recipe client module is ``soba_reference_repo.create_test_dataset``.
+The recipe selects SWOT WV or HSCAT. ALTI is not supported. ``soba_reference_repo`` remains an alias for the same command. The recipe client module is ``soba_reference_repo.benchmark.create_test`` (``soba_reference_repo.create_test_dataset`` before, still importable).
 
 The recipe supports any nonempty subset of S1A through S1D. Dates use ``YYYYMMDD``
 and versions use ``X.Y`` (see ``Curated filenames`` below for the bump rule).
@@ -89,7 +92,8 @@ recorded under ``coverage_alternatives`` in the manifest, outside the report's
 figure list. To revert an existing report, change only the coverage figure path
 to ``sar_coverage_global.png``, restore the global-map description/caption, and
 recompile; no data rerun is needed. The pre-panel implementation is preserved in
-Git at ``b05936e`` (``hscat_report.py`` and ``curated_report.py``).
+Git at ``b05936e`` (``hscat_report.py`` and ``curated_report.py``, now
+``reports/hscat.py`` and ``reports/curated.py``).
 
 Per-imagette HSCAT direction consistency
 --------------------------------------------------

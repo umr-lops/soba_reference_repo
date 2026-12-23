@@ -331,3 +331,10 @@ def test_platforms_of_one_scatterometer_product_share_a_catalogue(tmp_path):
     paths, counts = build_catalogues([hy2b, hy2c], "2026-11-22", "2026-11-22", tmp_path / "out",
                                      production="20261215", mode=iw.IW())
     assert len(paths) == 1 and counts["rows"] == 2
+
+
+def test_a_safe_name_without_start_time_names_itself():
+    safe = "S1A_IW_GRDH_1SDV_20261120T061620_20261120T061645_056789_06F0A1_1A2B.SAFE"
+    assert iw._start(safe) == datetime(2026, 11, 20, 6, 16, 20)
+    with pytest.raises(ValueError, match="start time in the SAFE name S1A_IW_GRDH_1SDV_x.SAFE"):
+        iw._start("S1A_IW_GRDH_1SDV_x.SAFE")

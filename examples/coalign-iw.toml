@@ -7,9 +7,9 @@ production_date = "20261127"            # YYYYMMDD
 version = "0.1"                         # X.Y, in the file names
 start = "2026-11-20"                    # first matched day, inclusive
 end = "2026-11-22"                      # last matched day, inclusive
-# Collections under stac_root; the rows come from <collection>/<YYYY-MM-DD>/grd/iw.
-products = ["swot/d2"]
-# satellites = ["S1C", "S1D"]           # default: every satellite found
+# Collections under stac_root (s1/...); the rows come from <collection>/<YYYY-MM-DD>/grd/iw.
+products = ["s1/swot/d2"]
+# sar_missions = ["S1C", "S1D"]        # default: every satellite found
 
 # Optional: the CDSE daily metadata Parquets, to put the OCN and SLC twins of each GRD on its rows
 # (cdsodatacli parquet backend). Without it, sar_safe_ocn / sar_safe_slc / their paths stay empty.

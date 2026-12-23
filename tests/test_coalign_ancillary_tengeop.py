@@ -123,3 +123,15 @@ def test_global_attributes_name_the_ancillary_source_and_library(tmp_path):
     assert "class: TenGeoP" in meta["source ancillary datasets"]
     assert meta["library used to produce the parquet"] == "soba_reference_repo"
     assert meta["creation date"] == "20261126" and meta["library version"]
+
+
+def test_a_damaged_summary_names_its_file(tmp_path):
+    folder = write_summary(tmp_path)
+    summary = folder / "DL_Summary.xml"
+    summary.write_text("<DL_Summary><configuration/></DL_Summary>")
+    with pytest.raises(ValueError, match=r"no <imagettes> element .*DL_Summary\.xml"):
+        TenGeoP(tmp_path).lookup(f"{SLC}.SAFE", 1)
+    summary.write_text("<DL_Summary><imagettes><id><class_1>AF</class_1></id></imagettes>"
+                       "</DL_Summary>")
+    with pytest.raises(ValueError, match=r"without a value attribute .*DL_Summary\.xml"):
+        TenGeoP(tmp_path).lookup(f"{SLC}.SAFE", 1)

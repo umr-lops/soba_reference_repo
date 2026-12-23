@@ -4,16 +4,26 @@ Relative paths are resolved against the recipe file, like the other SOBA recipes
 listed under ``[ancillary]`` must exist: a wrong path stops the run instead of leaving null
 columns. ``sar_mode`` picks the catalogues: ``"WV"`` (default, ``wv.py``) or ``"IW"``
 (``iw.py``: rows from GRD matchups; it also takes ``sar_parquet_root``, to put the OCN / SLC
-twins on the rows, and ``[archives]``, where SAFEs are looked for).
+twins on the rows, and ``[archives]``, where SAFEs are looked for) or, for the RADARSAT
+Constellation Mission (``rcm.py``: GRD matchups, one folder per beam), a **beam family** such as
+``"SC50M"`` or ``"SCLN"``: the family is the mode of the file names, one build reads the beams of
+one family, and ``[archives]`` ``rcm`` lists the roots holding ``rcm-N``. ``sar_missions`` (alias
+``satellites``) restricts the satellites: ``S1A``..``S1D``, ``RCM1``..``RCM3``.
+
+Recipes written before these names keep working: ``satellites`` is read as ``sar_missions`` (and
+both are in the validated recipe), and a product named without the platform folder of
+soba_matchups (``swot/d2`` for ``s1/swot/d2``) is found there (``product_dirs``).
 """
 
 from __future__ import annotations
 
 import re
 import tomllib
+import warnings
 from pathlib import Path
 
-from .catalogue import build_catalogues
+from soba_reference_repo import missions
+from soba_reference_repo.coalign.catalogue import build_catalogues
 
 # Every ancillary source agreed for the catalogues, and whether its reader exists yet.
 ANCILLARY = {
@@ -26,12 +36,16 @@ ANCILLARY = {
     "seaice": True,    # sea_ice_concentration: Bremen ASI v5.4 AMSR2, 6.25 km, daily
 }
 KEYS = {"stac_root", "output_dir", "production_date", "version", "start", "end", "products",
-        "satellites", "ancillary", "sar_mode"}
-# Keys that only IW recipes take.
+        "sar_missions", "satellites", "ancillary", "sar_mode"}
+# Keys that only IW recipes take, and that only RCM recipes take.
 IW_KEYS = {"sar_parquet_root", "archives"}
-SAR_MODES = ("WV", "IW")
+RCM_KEYS = {"archives"}
+SAR_MODES = ("WV", "IW")           # plus the beam families of RCM (missions.RCM)
 REQUIRED = {"stac_root", "output_dir", "production_date", "version", "start", "end", "products"}
-SATELLITE = re.compile(r"S1[A-D]")
+SAR_MISSION = {m.name: m.unit_re for m in missions.MISSIONS}
+SATELLITE = missions.SENTINEL1.unit_re   # former name of the S1 pattern, for code that imports it
+# soba_matchups keeps each mission in its own folder; older recipes name the products without it.
+PLATFORM_FOLDER = {m.name: m.matchup_folder for m in missions.MISSIONS}
 
 
 def _check(condition, message):
@@ -45,8 +59,10 @@ def read_recipe(path) -> dict:
     with path.open("rb") as stream:
         recipe = tomllib.load(stream)
     mode = recipe.setdefault("sar_mode", "WV")
-    _check(mode in SAR_MODES, f"sar_mode must be one of {list(SAR_MODES)}")
-    allowed = KEYS | (IW_KEYS if mode == "IW" else set())
+    rcm = missions.RCM.is_mode(mode)
+    _check(mode in SAR_MODES or rcm,
+           f"sar_mode must be one of {list(SAR_MODES)} or an RCM beam family (SC50M, SCLN, 3M...)")
+    allowed = KEYS | (RCM_KEYS if rcm else IW_KEYS if mode == "IW" else set())
     unknown, missing = recipe.keys() - allowed, REQUIRED - recipe.keys()
     _check(not unknown and not missing,
            f"unknown keys {sorted(unknown)} for sar_mode {mode}; missing keys {sorted(missing)}")
@@ -60,11 +76,14 @@ def read_recipe(path) -> dict:
     _check(isinstance(products, list) and products
            and all(isinstance(p, str) and p for p in products),
            "products must be a nonempty list of paths under stac_root")
-    satellites = recipe.get("satellites")
-    _check(satellites is None or (isinstance(satellites, list) and satellites
-                                  and all(SATELLITE.fullmatch(str(s)) for s in satellites)),
-           "satellites must be a list of S1A..S1D")
-    recipe["satellites"] = satellites
+    _check(not {"sar_missions", "satellites"} <= recipe.keys(),
+           "sar_missions and satellites (its former name) are the same key: give one")
+    units = recipe.get("sar_missions", recipe.get("satellites"))
+    sar = missions.RCM if rcm else missions.SENTINEL1
+    _check(units is None or (isinstance(units, list) and units
+                             and all(sar.is_unit(str(s)) for s in units)),
+           f"sar_missions (formerly satellites) must be a list of {sar.units}")
+    recipe["sar_missions"] = recipe["satellites"] = units   # both: old code reads satellites
     ancillary = recipe.get("ancillary", {})
     _check(isinstance(ancillary, dict), "ancillary must be a table of source = path")
     for name, value in ancillary.items():
@@ -86,14 +105,42 @@ def read_recipe(path) -> dict:
         }
         if recipe.get("sar_parquet_root"):
             recipe["sar_parquet_root"] = (path.parent / recipe["sar_parquet_root"]).resolve()
+    if rcm:
+        archives = recipe.get("archives", {})
+        _check(isinstance(archives, dict) and set(archives) <= {"rcm"},
+               "archives takes 'rcm' (list of roots holding rcm-1, rcm-2, rcm-3)")
+        _check(isinstance(archives.get("rcm", []), list), "archives.rcm must be a list of paths")
+        recipe["archives"] = {"rcm": [(path.parent / p).resolve() for p in archives.get("rcm", [])]}
     recipe["recipe_path"] = path
     return recipe
+
+
+def product_dirs(recipe: dict) -> list:
+    """The collection folder of each product of a validated recipe, under ``stac_root``.
+
+    A product missing there but present under the platform folder (``s1/`` or ``rcm/``) is taken
+    from it, with a warning: recipes written before soba_matchups split its tree by platform name
+    ``swot/d2`` for ``s1/swot/d2``. A folder found nowhere gives no row, with a warning too.
+    """
+    root = recipe["stac_root"]
+    folder = (missions.of_mode(recipe["sar_mode"]) or missions.SENTINEL1).matchup_folder
+    dirs = []
+    for product in recipe["products"]:
+        path, moved = root / product, root / folder / product
+        if not path.is_dir() and moved.is_dir():
+            warnings.warn(f"products: {product!r} is now {folder}/{product} in soba_matchups; "
+                          f"reading {moved} (write it so in the recipe)", stacklevel=2)
+            path = moved
+        elif not path.is_dir():
+            warnings.warn(f"products: no folder {path}: it gives no row", stacklevel=2)
+        dirs.append(path)
+    return dirs
 
 
 def mode_of(recipe: dict):
     """The catalogue ``Mode`` a validated recipe asks for."""
     if recipe["sar_mode"] == "IW":
-        from .iw import IW, Archives, cdsodatacli_matcher
+        from soba_reference_repo.coalign.iw import IW, Archives, cdsodatacli_matcher
 
         parquet = recipe.get("sar_parquet_root")
         if parquet is not None and not parquet.is_dir():
@@ -101,7 +148,12 @@ def mode_of(recipe: dict):
         archives = recipe.get("archives", {"ocn": None, "l1": []})
         return IW(cdsodatacli_matcher(parquet) if parquet else None,
                   Archives(archives["ocn"], archives["l1"]))
-    from .wv import WV
+    if missions.RCM.is_mode(recipe["sar_mode"]):
+        from soba_reference_repo.coalign.rcm import RCM
+        from soba_reference_repo.coalign.rcm import Archives as RCMArchives
+
+        return RCM(recipe["sar_mode"], RCMArchives(recipe["archives"]["rcm"]))
+    from soba_reference_repo.coalign.wv import WV
 
     return WV()
 
@@ -116,9 +168,9 @@ def run_recipe(path) -> tuple:
     if recipe.get("sar_parquet_root"):
         meta["sar_parquet_root"] = str(recipe["sar_parquet_root"])
     return build_catalogues(
-        [recipe["stac_root"] / product for product in recipe["products"]],
+        product_dirs(recipe),
         recipe["start"], recipe["end"], recipe["output_dir"], recipe["version"],
-        satellites=recipe["satellites"], production=recipe["production_date"],
+        satellites=recipe["sar_missions"], production=recipe["production_date"],
         stac_root=recipe["stac_root"],
         recipe_path=recipe["recipe_path"], ancillary_paths=recipe["ancillary"],
         mode=mode_of(recipe), meta=meta)
@@ -131,8 +183,8 @@ def main(argv=None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="soba_build_coalign",
-        description="Build WV (or, with sar_mode = \"IW\", IW) co-aligned catalogue Parquets "
-                    "from soba_matchups STAC days.")
+        description="Build WV (or, with sar_mode = \"IW\" or an RCM beam family, IW / RCM) "
+                    "co-aligned catalogue Parquets from soba_matchups STAC days.")
     parser.add_argument("--recipe", required=True, help="coalign recipe (TOML)")
     args = parser.parse_args(argv)
     paths, counts = run_recipe(args.recipe)

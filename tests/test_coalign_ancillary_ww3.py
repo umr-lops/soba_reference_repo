@@ -15,7 +15,7 @@ from soba_reference_repo.coalign import iw
 from soba_reference_repo.coalign.ancillary import make
 from soba_reference_repo.coalign.ancillary.ww3 import HS, TP, WW3, ww3_file
 from soba_reference_repo.coalign.catalogue import build_catalogues
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 MONTH = datetime(2026, 11, 1)
 LATS = np.arange(-70.0, -60.01, 0.5)        # ascending like the real files

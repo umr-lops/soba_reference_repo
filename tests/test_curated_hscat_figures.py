@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from matplotlib.figure import Figure
 
-from soba_reference_repo import hscat_report
+from soba_reference_repo.reports import hscat as hscat_report
 from test_hscat_pipeline import hscat_source
 
 

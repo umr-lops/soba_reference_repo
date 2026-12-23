@@ -14,7 +14,7 @@ from soba_reference_repo.coalign.ancillary.ecmwf import (
 )
 from soba_reference_repo.coalign.catalogue import build_catalogues, collect
 from soba_reference_repo.coalign.wv import slc_safe_dir
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 HOUR = datetime(2026, 11, 19, 0, 0)
 LATS = np.round(np.arange(-65.0, -67.01, -0.1), 1)     # descending like the real files

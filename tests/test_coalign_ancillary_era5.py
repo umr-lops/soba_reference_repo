@@ -16,7 +16,7 @@ from soba_reference_repo.coalign.ancillary import make
 from soba_reference_repo.coalign.ancillary.ecmwf import SPEED as ECMWF_SPEED
 from soba_reference_repo.coalign.ancillary.era5 import DIRECTION, SPEED, Era5, era5_file
 from soba_reference_repo.coalign.catalogue import build_catalogues
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 DAY = datetime(2026, 11, 19)
 LATS = np.arange(-60.0, -70.01, -0.25)       # descending like the real files

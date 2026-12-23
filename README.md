@@ -11,9 +11,11 @@
 [![Docs](https://readthedocs.org/projects/soba-reference-repo/badge/?version=latest)](https://soba-reference-repo.readthedocs.io/en/latest/?badge=latest)
 
 Recipe-driven production of the SOBA (SAR Ocean Benchmarks Analysis) reference datasets for
-Sentinel-1, from the `soba_matchups` STAC matchups to the files published for the benchmarks:
+Sentinel-1 (and, as a draft outside the published specification, RCM), from the `soba_matchups`
+STAC matchups to the files published for the benchmarks:
 
-1. **co-aligned catalogues** (WV and IW): every matchup with its SAR metadata and ancillary data;
+1. **co-aligned catalogues** (WV, IW and RCM): every matchup with its SAR metadata and ancillary
+   data;
 2. **curated datasets**: the catalogues filtered by recipe rules, with a report;
 3. **TEST / TARGET datasets**: the benchmark pairs (SWOT, HSCAT) and their report;
 4. **CHALLENGER** files: predictions to compare with a TEST dataset;
@@ -21,7 +23,7 @@ Sentinel-1, from the `soba_matchups` STAC matchups to the files published for th
    [SOBA parquet format specification](https://soba.ifremer.fr/parquet_format_specification.html).
 
 Recipes are TOML files; relative paths in them resolve against the recipe file. Runs never
-overwrite an existing output.
+overwrite an existing output. [CHANGELOG.md](CHANGELOG.md) lists the changes of each version.
 
 ## Contents
 
@@ -32,6 +34,7 @@ overwrite an existing output.
 - [TEST and TARGET datasets](#test-and-target-datasets)
 - [CHALLENGER](#challenger)
 - [Validation](#validation)
+- [Python modules](#python-modules)
 - [Development](#development)
 
 ## Install
@@ -39,7 +42,7 @@ overwrite an existing output.
 ```bash
 python -m pip install soba_reference_repo          # published package
 conda install -c conda-forge soba_reference_repo   # once the first conda-forge build is out
-python -m pip install -e .                          # development, from a checkout
+pixi install                                       # development, from a checkout (see Development)
 ```
 
 Optional extras: `.[challenger]` (netCDF4, for the CHALLENGER and the ancillary readers),
@@ -49,11 +52,12 @@ Optional extras: `.[challenger]` (netCDF4, for the CHALLENGER and the ancillary 
 
 | Step | Command | Example recipe |
 |---|---|---|
-| Co-aligned catalogues (WV, IW) | `soba_build_coalign --recipe r.toml` | [coalign.toml](examples/coalign.toml), [coalign-iw.toml](examples/coalign-iw.toml) |
-| Co-aligned catalogue report | `soba_catalogue_report --recipe r.toml \| --run-dir run [--html]` | – |
-| IW catalogue report, SWOT or altimeters (PDF + HTML) | `soba_iw_catalogue_report dir_or_files... --output-dir d --version 0.1` | – |
+| Co-aligned catalogues (WV, IW, RCM) | `soba_build_coalign --recipe r.toml` | [coalign.toml](examples/coalign.toml), [coalign-iw.toml](examples/coalign-iw.toml) |
+| WV catalogue report (PDF + HTML) | `soba_wv_catalogue_report --coalign dir \| --recipe r.toml \| --run-dir run [--html]` | – |
+| IW catalogue report: SWOT, altimeters or scatterometers (PDF + HTML) | `soba_iw_catalogue_report dir_or_files... --output-dir d --version 0.1` | – |
+| RCM catalogue report, the same documents (one per beam family) | `soba_rcm_catalogue_report dir_or_files... --output-dir d --version 0.1` | – |
 | Curated datasets (WV altimeter) | `soba_curate_dataset --recipe r.toml \| --run-dir run [--html]` | [alti-curation.toml](examples/alti-curation.toml), [wv-alti-curation-v2.0.toml](examples/wv-alti-curation-v2.0.toml) |
-| Curated datasets (IW SWOT, IW altimeters) | `soba_curate_dataset --recipe r.toml \| --run-dir run` | [iw-alti-curation-1.0.toml](examples/iw-alti-curation-1.0.toml), [iw-swot-curation-1.0.toml](examples/iw-swot-curation-1.0.toml) |
+| Curated datasets (IW and RCM: SWOT, altimeters, scatterometers) | `soba_curate_dataset --recipe r.toml \| --run-dir run` | [iw-alti-curation-1.0.toml](examples/iw-alti-curation-1.0.toml), [iw-swot-curation-1.0.toml](examples/iw-swot-curation-1.0.toml) |
 | Curated datasets (WV wave buoys, SAR date rules) | `soba_curate_dataset --recipe r.toml` | [buoy-curation.toml](examples/buoy-curation.toml) |
 | Curated + TEST / TARGET (SWOT, HSCAT) | `soba_create_test_dataset --recipe r.toml` | [swot-curation.toml](examples/swot-curation.toml), [hscat-curation.toml](examples/hscat-curation.toml) |
 | TEST datasets (IW: swh, wind speed, wind direction) | `soba_create_test_dataset --recipe r.toml` | [iw-test-0.2.toml](examples/iw-test-0.2.toml) |
@@ -62,13 +66,16 @@ Optional extras: `.[challenger]` (netCDF4, for the CHALLENGER and the ancillary 
 | CHALLENGER | `soba_produce_challenger --recipe r.toml` | [cci-seastate-challenger.toml](examples/cci-seastate-challenger.toml) |
 | Validation | `soba_validate_parquets --type <type> --file f.parquet ...` | – |
 
-`soba_reference_repo` remains an alias of `soba_create_test_dataset`.
+The commands of earlier versions keep working: `soba_catalogue_report` is the former name of
+`soba_wv_catalogue_report`, and `soba_reference_repo` remains an alias of
+`soba_create_test_dataset`.
 
 ## Co-aligned catalogues
 
 `soba_build_coalign` reads the `soba_matchups` day folders of one or more collections
-(`products`, under `stac_root`) and writes one Parquet per satellite, polarization and reference
-product, named `S1X_coaligned_catalogue_<mode>_<start>_<stop>_<production>_<pol>_<product>_<X.Y>`.
+(`products`, under `stac_root`: `s1/...` for Sentinel-1, `rcm/...` for RCM, e.g. `s1/alti/cci`) and
+writes one Parquet per satellite, polarization and reference product, named
+`S1X_coaligned_catalogue_<mode>_<start>_<stop>_<production>_<pol>_<product>_<X.Y>`.
 
 - Both matchup layouts are read: the common one, `<collection>/<YYYY-MM-DD>/<product_type>/<mode>/`,
   and the older one where the day folder holds the run.
@@ -77,6 +84,10 @@ product, named `S1X_coaligned_catalogue_<mode>_<start>_<stop>_<production>_<pol>
 - The catalogues need SAR **metadata only**: `sar_path_*` is the SAFE path when it is on disk,
   empty otherwise; the row is kept.
 - `sar_lat` / `sar_lon` are not written (spec 1.5.0): the reference point locates the row.
+- Recipes written before the RCM support still run unchanged. `satellites` is read as
+  `sar_missions`. A product named without its platform folder (`products = ["swot/d2"]`) is read
+  from `s1/swot/d2`, with a warning asking to write the new path. A product folder found nowhere
+  gives a warning: it adds no row.
 
 ### WV (default, `sar_mode = "WV"`)
 
@@ -111,6 +122,53 @@ One row per reference point and IW **GRD** scene, from the GRD matchups (`<day>/
 - File names carry the SWOT release (`-D0` / `-D2`) and the GRD polarization (`SV`, `SH`, `DV`,
   `DH`; a partial dual-polarization `VV` / `HH` product is filed under `SV` / `SH`).
 
+### RCM (`sar_mode` = a beam family: `"SC50M"`, `"SCLN"`, `"3M"`...)
+
+One row per reference point and RCM (RADARSAT Constellation Mission) **GRD** product, from
+`<collection>/<YYYY-MM-DD>/grd/<beam>/` (one folder per beam, most of them empty). Same reference
+products (SWOT, altimeters, scatterometers), columns and ancillary sources as IW, with `sar_beam`
+added and no OCN / SLC twins (those columns stay empty).
+
+- **Mode = beam family.** The `<mode>` of the file name is the family of the beam, as Sentinel-1
+  has IW or WV: `SC50M`, `SCLN`, `SCSD`, `SC100M`, `SC30M` (ScanSAR), `16M`, `5M`, `3M` (strip-map
+  style), `FSL`, `QP`, with an optional variant (`CP`, `HV`, `HIPRF`). Files are named
+  `RCM<n>_coaligned_catalogue_<family>_...`; the beam itself is the `sar_beam` column.
+  Only the polarizations `DH`, `DV`, `SH`, `SV` are produced (other combinations are counted as
+  `skipped_polarization`).
+- **`sar_mode` is the beam family**, so there is one recipe, folder and report per family, like
+  one per mode for Sentinel-1. A build reads the beams of that family only
+  (`spec.rcm_beam_patterns`: `SC50M` -> `sc50m?`, `16M` -> `16m[0-9]*`); the family is the mode of
+  the file names and the `sar_mode` attribute. `sar_missions` restricts the satellites (`S1A`..`S1D`,
+  `RCM1`..`RCM3`; `satellites` is its former name and still read). `[archives] rcm = [roots]` is
+  where products are looked for (layout `rcm-<n>/<beam>/<year>/<doy>/<product>`).
+
+  ```toml
+  sar_mode = "SC50M"                   # the beam family
+  stac_root = "/path/to/soba_matchups"
+  output_dir = "."
+  production_date = "20261221"
+  version = "0.1"
+  start = "2025-11-20"
+  end = "2025-11-22"
+  products = ["rcm/alti/cci"]          # one reference product per build
+  # sar_missions = ["RCM1", "RCM3"]    # default: every satellite found
+  [archives]
+  rcm = ["/path/to/csa/satellite/l1/rcm"]
+  ```
+- **Reports.** `soba_rcm_catalogue_report <folders> --output-dir d --version 0.1` makes
+  `RCM_catalogue_<family>_<SWOT_KARIN|ALTI|SCAT>_<version>.{pdf,html}`; given several families it
+  writes one report per family in `d/<family>/`. The curated reports are built the same way (see
+  "RCM curation").
+- Suggested sample layout, one folder per mode and reference:
+  `rcm/<family>/<reference>/*.parquet` (+ `recipe.toml`), `rcm/<family>/<ref>-catalogue-report/`,
+  `rcm/<family>/alti-curated/run/`, next to `s1/iw/<reference>/` for Sentinel-1.
+- This is **not** in the published SOBA specification yet: the proposal is
+  [docs/rcm_spec_draft.md](docs/rcm_spec_draft.md), implemented in `spec.py` and checked by
+  `soba_validate_parquets --type catalogue|curated` (reported as "RCM draft"). Curation and the
+  reports handle the SWOT, altimeter and scatterometer references (see "RCM curation" below);
+  challenger / test / target datasets do not handle RCM yet. The altimeter product
+  `C3S-WAVE-L2P-INTERIM` is not in the spec's product list yet, so the validator fails it.
+
 ### Ancillary sources
 
 Listed under `[ancillary]` (source = data root); a listed path must exist. A value that cannot be
@@ -128,7 +186,7 @@ the `ancillary columns not filled` global attribute.
 | `seaice` | `sea_ice_concentration` | Bremen ASI v5.4 AMSR2, 6.25 km, daily | day and hemisphere file, nearest cell (fraction 0–1) | WV, IW |
 | `imerg` | `imerg_rainrate` | IMERG Late V07B, 0.1°, half-hourly | half-hour file containing `ref_time`, nearest cell (mm/h) | WV, IW |
 
-The co-aligned catalogue report (`soba_catalogue_report`) documents the raw catalogues with the
+The WV catalogue report (`soba_wv_catalogue_report`) documents the raw catalogues with the
 same figures and template as the curated reports.
 
 ## Curated datasets
@@ -199,6 +257,21 @@ soba_curate_dataset --recipe runs/iw-alti-recipe.toml
   `["sea_ice_concentration", "eq_or_missing", 0]` (missing or equal: the Bremen sea ice is missing
   outside the polar grids).
 
+### RCM curation (`soba_curate_dataset`, `mode` = a beam family or `"RCM"`)
+
+Same recipe as the IW ones with `mode` the beam family (`"SC50M"`: every catalogue must be of that
+family) or `"RCM"` (catalogues of any family, one report each), missions `RCM1`..`RCM3`, and the RCM
+catalogues
+(`reference = "swot"`, `"altimeter"` or `"scat"`, including C3S wave L2P interim). The rules that
+depend on Sentinel-1 (SAR period per unit, GRD / SLC / OCN triplet, quality disclaimers, IW
+incidence band) do not apply; use `["sar_incidence_angle", "present"]` and
+`["sar_angles_coarse", "eq", 0]` for the points the s1-geometry RCM model has no angle for.
+
+- The report is one per beam family (the file name mode):
+  `RCM_curated_<family>_<SWOT_KARIN|ALTI|SCAT>_<version>.{pdf,html}`, in `report/` when the run
+  holds one family (the usual layout: one recipe and run per family, as Sentinel-1 has one per
+  mode), in `report/<family>/` when it holds several.
+
 ### Curated report (PDF)
 
 Set `report = true` in the recipe (and `compile = true` for a PDF) and re-run the same command,
@@ -218,7 +291,7 @@ back to `tectonic`. The same shared template drives the SWOT and HSCAT Curated d
 
 The PDF is the dataset's business card; the HTML page is for the producers, to check that the
 curation choices are relevant and that the columns hold what is expected. Add `--html` to
-`soba_curate_dataset` or `soba_catalogue_report` (or run `soba_html_report --run-dir
+`soba_curate_dataset` or `soba_wv_catalogue_report` (or run `soba_html_report --run-dir
 path/to/run`) to write `report/<document>_<version>.html`, rendered with Plotly.js (pinned CDN
 build, so the page needs internet; only aggregates are embedded):
 
@@ -409,21 +482,113 @@ The checks follow the parquet format specification (`src/soba_reference_repo/spe
 | Curation provenance (`_curation_mission` = unit, `_curation_row` >= 0, unique); WARN when the columns are absent | – | FAIL |
 | `dataset_version` / `production_date` metadata match the filename | – | FAIL (WARN if absent) |
 
+## Python modules
+
+The package has one folder per stage, and every command is a `main` function in it:
+
+| Folder | Holds | Commands |
+|---|---|---|
+| `coalign/` | co-aligned catalogues: shared writer, WV, IW and RCM modes, ancillary readers | `soba_build_coalign` |
+| `curation/` | recipe reader, rules, file names, writing; the command in `run.py` | `soba_curate_dataset` |
+| `benchmark/` | TEST and TARGET (WV SWOT and HSCAT, IW), their column format (`product_format.py`), CHALLENGER | `soba_create_test_dataset`, `soba_create_target_dataset`, `soba_rename_test_references`, `soba_produce_challenger` |
+| `validation/` | checks of TEST / TARGET / CHALLENGER (`benchmark.py`) and of catalogue / curated files (`catalogue.py`) | `soba_validate_parquets` |
+| `reports/` | PDF and HTML documents, with the shared `latex.py` and `plotting.py` | `soba_wv_catalogue_report`, `soba_iw_catalogue_report`, `soba_rcm_catalogue_report`, `soba_html_report` |
+| `missions/`, `references/` | one declaration per SAR mission and per curation reference (see [Development](#development)) | – |
+
+`spec.py` (the SOBA parquet format), `positions.py` and `version.py` are shared by every stage.
+
+Earlier versions had a flat layout. Its module paths still work: each former module is the
+moved module itself, so imports, `unittest.mock.patch` targets and `python -m` keep working.
+New code should use the new paths:
+
+| Former module | Module |
+|---|---|
+| `soba_reference_repo.create_test_dataset` | `soba_reference_repo.benchmark.create_test` |
+| `soba_reference_repo.create_target_dataset` | `soba_reference_repo.benchmark.create_target` |
+| `soba_reference_repo.swot_test` | `soba_reference_repo.benchmark.swot` |
+| `soba_reference_repo.hscat_test` | `soba_reference_repo.benchmark.hscat` |
+| `soba_reference_repo.challenger` | `soba_reference_repo.benchmark.challenger` |
+| `soba_reference_repo.iw_test` | `soba_reference_repo.benchmark.iw_test` |
+| `soba_reference_repo.product_format` | `soba_reference_repo.benchmark.product_format` |
+| `soba_reference_repo.rename_test_references` | `soba_reference_repo.benchmark.rename_test_references` |
+| `soba_reference_repo.curate_dataset` | `soba_reference_repo.curation.run` |
+| `soba_reference_repo.quality_disclaimers` | `soba_reference_repo.curation.quality_disclaimers` |
+| `soba_reference_repo.validator` | `soba_reference_repo.validation.benchmark` |
+| `soba_reference_repo.dataset_validator` | `soba_reference_repo.validation.catalogue` |
+| `soba_reference_repo.catalogue_report` | `soba_reference_repo.reports.wv_catalogue` |
+| `soba_reference_repo.iw_catalogue_report` | `soba_reference_repo.reports.grd_catalogue` |
+| `soba_reference_repo.curated_report` | `soba_reference_repo.reports.curated` |
+| `soba_reference_repo.alti_report` | `soba_reference_repo.reports.alti` |
+| `soba_reference_repo.buoy_report` | `soba_reference_repo.reports.buoy` |
+| `soba_reference_repo.hscat_report` | `soba_reference_repo.reports.hscat` |
+| `soba_reference_repo.hscat_coverage` | `soba_reference_repo.reports.hscat_coverage` |
+| `soba_reference_repo.html_report` | `soba_reference_repo.reports.html` |
+| `soba_reference_repo.pdf_support` | `soba_reference_repo.reports.latex` |
+| `soba_reference_repo.plotting` | `soba_reference_repo.reports.plotting` |
+
+`soba_reference_repo.curation` was one module and is now a package. It still exports every name
+of the former module, but its constants are read in the submodules: to change one, set it there
+(`soba_reference_repo.curation.writing.BATCH_ROWS`, not `soba_reference_repo.curation.BATCH_ROWS`).
+
 ## Development
 
+Development and CI use the [pixi](https://pixi.sh) environments of `pyproject.toml`
+(`[tool.pixi.*]`), with the versions pinned in `pixi.lock`:
+
 ```bash
-python -m pip install -e '.[challenger]' pytest pytest-cov pre-commit
-python -m pytest -q --cov=soba_reference_repo     # tests and coverage
-pre-commit run --all-files                         # ruff and file checks (git add new files first)
+pixi install                      # once: the default environment (dev tools, netCDF4, cdsodatacli)
+pixi run test                     # tests (add --cov=soba_reference_repo for the coverage)
+pixi run -e py311 test            # the same on Python 3.11, the oldest supported one
+pixi run lint                     # ruff, then mypy
+pixi run precommit                # file checks and ruff (git add new files first)
+pixi run -e docs docs             # Sphinx HTML in docs/_build/html (a warning is an error)
+pixi run -e build check-dist      # wheel and sdist in dist/, the wheel tried in a clean venv
 ```
 
-CI runs both on every push and pull request; on `main` it also updates the coverage and test-count
-badges (`badges` branch, read by shields.io). The SOBA report style and logo live in
-`assets/latex/`.
+The package's commands run the same way: `pixi run soba_build_coalign --recipe recipe.toml`. The `pdf`
+environment adds tectonic, so the report PDFs compile where there is no `pdflatex`
+(`pixi run -e pdf soba_curate_dataset ...`). After changing `[tool.pixi.*]`, run `pixi install`
+and commit `pixi.lock` with it: CI installs from the lock file and fails if it is out of date.
+
+CI (GitHub Actions, through `prefix-dev/setup-pixi`) runs pre-commit, lint and the tests on every
+push and pull request, the tests again on Python 3.11, and builds the docs and the distributions;
+on `main` it also updates the coverage and test-count badges (`badges` branch, read by
+shields.io). Releases are built with `pixi run -e build dist`. The SOBA report style and logo live
+in `assets/latex/`.
+
+Code layout: one folder per stage (see [Python modules](#python-modules)). The other top-level
+modules (`swot_test.py`, `pdf_support.py`...) are the former paths of the moved modules: each one
+replaces itself with the moved module, and `tests/test_former_paths.py` checks them. Add no code
+to them. A module moved later keeps its former path the same way.
 
 Code layout of the co-aligned catalogues: `coalign/catalogue.py` is shared by every mode
 (streaming writer, file names, global attributes, ancillary sources); `coalign/wv.py` and
-`coalign/iw.py` hold the mode-specific rows, columns and checks; `coalign/ancillary/` one reader
+`coalign/iw.py` hold the mode-specific rows, columns and checks (`coalign/rcm.py`, RCM, is built on
+the IW one: GRD only, one folder per beam); `coalign/ancillary/` one reader
 per source; `rows.py` / `sar.py` / `stac.py` the shared value, SAR and matchup helpers.
+
+Missions and references are declared once, in two registries that every step reads:
+
+- `missions/` has one file per SAR mission (`sentinel1.py`, `rcm.py`). Each file holds the
+  mission's satellites and modes, its `soba_matchups` folder, its report, its empty spec
+  columns and its plot colors.
+- `references/` has one file per curation `reference` (`swot`, `scat`, `altimeter`, `buoy`). Each
+  file holds the reference's product-name prefixes, the `source <kind>` attribute and the report
+  sections of its products.
+
+To add a mission:
+
+1. Write a `missions/` file.
+2. Add a report module that declares the mission's `Platform` (as `reports/rcm_catalogue.py`
+   does).
+3. Add a `coalign` mode class.
+
+Curation, validation, plots and the choice of report then follow from the registry.
+
+To add a reference, write a `references/` file and add a report profile for it.
+
+The older tables (`REFERENCE_KIND`, `ALTI_SECTIONS`, `MISSION_COLORS`...) keep their names and
+values, so code written against `main` still runs. `tests/test_main_api.py` checks that every
+public name of `main` still exists.
 
 Licensed under [MIT](LICENSE).

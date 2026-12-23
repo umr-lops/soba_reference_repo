@@ -13,9 +13,11 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
-          python-version: "3.11"
-      - run: pip install build
-      - run: python -m build
+          pixi-version: v0.77.0
+          manifest-path: pyproject.toml
+          environments: build
+          cache: false   # a release is built from a fresh environment
+      - run: pixi run -e build dist
       - uses: pypa/gh-action-pypi-publish@release/v1

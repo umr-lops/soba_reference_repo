@@ -6,7 +6,7 @@ from coalign_fixtures import make_archive, make_item, point, write_day
 from soba_reference_repo.coalign.catalogue import build_catalogues
 from soba_reference_repo.coalign.products import product_name, reference_for
 from soba_reference_repo.coalign.wv import columns, item_rows, slc_safe_dir
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 PRODUCT = "INSITU_CMEMS_WAVE_CERSAT"
 NAME = "INSITU_CMEMS_WAVE_CERSAT"

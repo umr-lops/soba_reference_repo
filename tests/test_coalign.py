@@ -11,7 +11,7 @@ from soba_reference_repo.coalign.products import REFERENCES, product_name, refer
 from soba_reference_repo.coalign.wv import check_catalogue, columns, item_rows, slc_safe_dir
 from soba_reference_repo.coalign.sar import centroid
 from soba_reference_repo.coalign.stac import find_days
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 
 def test_find_days_reads_both_layouts_and_skips_replaced(tmp_path):

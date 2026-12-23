@@ -12,7 +12,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo.create_target_dataset import (
+from soba_reference_repo.benchmark.create_target import (
     TARGET_COLUMNS,
     build_target_from_test,
     target_name,
@@ -51,10 +51,10 @@ def _test_path(tmp_path: Path, safe_style="hyphen") -> Path:
 
 
 def test_module_and_entry_point_are_registered():
-    assert importlib.util.find_spec("soba_reference_repo.create_target_dataset") is not None
+    assert importlib.util.find_spec("soba_reference_repo.benchmark.create_target") is not None
     scripts = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["scripts"]
     assert scripts["soba_create_target_dataset"] == (
-        "soba_reference_repo.create_target_dataset:main"
+        "soba_reference_repo.benchmark.create_target:main"
     )
 
 
@@ -153,7 +153,7 @@ def test_write_target_rejects_a_mismatched_row_sequence(tmp_path, monkeypatch):
             return table.take(pa.array([0, 1, 3, 2]))
         return table
 
-    monkeypatch.setattr("soba_reference_repo.create_target_dataset.pq.read_table", shuffled)
+    monkeypatch.setattr("soba_reference_repo.benchmark.create_target.pq.read_table", shuffled)
     with pytest.raises(ValueError, match="primary_key sequence"):
         write_target(test_path, tmp_path / "targets")
 
@@ -168,7 +168,7 @@ def test_cli_creates_one_target_per_test_parquet(tmp_path, capsys):
     ):
         pq.write_table(_test_table(), test_dir / name)
 
-    import soba_reference_repo.create_target_dataset as client
+    import soba_reference_repo.benchmark.create_target as client
 
     assert client.main(["--test-dir", str(test_dir), "--out-dir", str(out_dir)]) == 0
     created = sorted(path.name for path in out_dir.glob("*.parquet"))
@@ -185,7 +185,7 @@ def test_cli_selects_with_only_and_fails_when_nothing_matches(tmp_path):
     swh_name = "S1_reference_test_dataset_WV_20261119_swh_0.1.parquet"
     pq.write_table(_test_table(), test_dir / swh_name)
 
-    import soba_reference_repo.create_target_dataset as client
+    import soba_reference_repo.benchmark.create_target as client
 
     assert client.main(
         ["--test-dir", str(test_dir), "--out-dir", str(tmp_path / "targets"), "--only", "*_swh_*"]

@@ -10,7 +10,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import challenger
+from soba_reference_repo.benchmark import challenger
 
 
 NAME = "ESACCI-SEASTATE-L2P-ISSP-SENTINEL-1A_WV_IFR-20241231T235900-fv01.nc"

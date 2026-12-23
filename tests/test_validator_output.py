@@ -2,7 +2,7 @@
 
 import pytest
 
-from soba_reference_repo import validator
+from soba_reference_repo.validation import benchmark as validator
 from test_validator import challenger_table, product_table, save
 
 

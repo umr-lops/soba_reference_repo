@@ -5,7 +5,7 @@ from coalign_fixtures import OCN, make_archive, make_item, point, write_day
 
 from soba_reference_repo.coalign.catalogue import build_catalogues
 from soba_reference_repo.curation import curated_filename, resolve_rules, write_curated
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 
 def _catalogue(tmp_path):

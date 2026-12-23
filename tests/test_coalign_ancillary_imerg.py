@@ -17,7 +17,7 @@ from soba_reference_repo.coalign.ancillary.imerg import (
     COLUMN, Imerg, half_hour_of, imerg_file,
 )
 from soba_reference_repo.coalign.catalogue import build_catalogues
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 START = datetime(2026, 11, 19, 0, 0)
 LONS = np.round(np.arange(-79.95, -64.9, 0.1), 2)

@@ -27,10 +27,10 @@ from pathlib import Path
 
 import pyarrow as pa
 
-from .catalogue import Mode
-from .rows import KEY_DECIMALS, as_flag, as_float, stac_time
-from .sar import PLATFORM
-from .stac import find_days
+from soba_reference_repo.coalign.catalogue import Mode
+from soba_reference_repo.coalign.rows import KEY_DECIMALS, as_flag, as_float, stac_time
+from soba_reference_repo.coalign.sar import PLATFORM
+from soba_reference_repo.coalign.stac import find_days
 
 SAR_MODE = "IW"
 # File-name polarization (spec 1.1) from the two polarization letters of a SAFE name. A product
@@ -107,7 +107,7 @@ HEAD = (
 TAIL = ("ref_time", "ref_id", "ref_distance_to_coast")
 # Spec ancillary columns; written empty when no source fills them.
 ANCILLARY = ("sea_ice_concentration", "bathymetry", "WW3_Hs", "ECMWF_Wind_Speed",
-             "ECMWF_Wind_Direction")
+             "ECMWF_Wind_Direction", "imerg_rainrate")
 # Kept beyond the spec: useful for curation. sar_angles_coarse (soba_matchups schema >= 23): true
 # when incidence and elevation are s1-geometry's coarse estimate (footprint width just outside
 # its orbit-altitude band, satellite distance clamped to it); null in older matchups.
@@ -173,7 +173,10 @@ START = re.compile(r"_(\d{8}T\d{6})_")
 
 def _start(safe: str) -> datetime:
     """Start time of a SAFE name (the first stamp: ``..._1SDV_<start>_<stop>_...``)."""
-    return datetime.strptime(START.search(safe).group(1), "%Y%m%dT%H%M%S")
+    found = START.search(safe)
+    if found is None:
+        raise ValueError(f"no _YYYYMMDDTHHMMSS_ start time in the SAFE name {safe}")
+    return datetime.strptime(found.group(1), "%Y%m%dT%H%M%S")
 
 
 def _folder(safe: str) -> tuple[str, str, str]:

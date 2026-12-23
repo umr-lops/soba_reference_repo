@@ -17,7 +17,7 @@ from soba_reference_repo.coalign.ancillary.seaice import (
     COLUMN, E, HEMISPHERES, SeaIce, asi_file, stereographic,
 )
 from soba_reference_repo.coalign.catalogue import build_catalogues
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 DAY = datetime(2026, 11, 19)
 STEP = 6250.0

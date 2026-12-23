@@ -26,8 +26,9 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from ..pdf_support import library_version
-from .ancillary import make as make_source
+from soba_reference_repo import references
+from soba_reference_repo.version import library_version
+from soba_reference_repo.coalign.ancillary import make as make_source
 
 FLUSH_ROWS = 100_000  # rows buffered per output file before a row group is written
 
@@ -36,7 +37,7 @@ class Mode:
     """What one SAR mode contributes to its catalogues (see ``wv.WV``, ``iw.IW``)."""
 
     name = ""        # SAR mode in the file names and the ``sar_mode`` attribute
-    sources = ()     # ancillary sources (recipe names) that apply to this mode
+    sources: tuple[str, ...] = ()  # ancillary sources (recipe names) of this mode
 
     def rows(self, product_dirs, start, end, counts, satellites=None):
         """Yield ``(file key, parameter column names, row)`` for every row, day by day.
@@ -70,7 +71,7 @@ def catalogue_name(satellite, polarization, product, start, stop, production, ve
 
 
 def _wv(slc_lookup=None):
-    from .wv import WV, slc_safe_dir
+    from soba_reference_repo.coalign.wv import WV, slc_safe_dir
 
     return WV(slc_lookup or slc_safe_dir)
 
@@ -87,7 +88,9 @@ def collect(product_dirs, start, end, slc_lookup=None, satellites=None, sources=
     For inspection and tests; ``build_catalogues`` streams instead of holding every row.
     ``sources`` are ancillary readers (``Source``) that fill their columns.
     """
-    counts, by_file, params = Counter(), {}, {}
+    counts: Counter[str] = Counter()
+    by_file: dict[tuple, list[dict]] = {}
+    params: dict[tuple, list[str]] = {}
     for key, names, row in iter_rows(product_dirs, start, end, counts, slc_lookup, satellites,
                                      mode):
         by_file.setdefault(key, []).append(row)
@@ -181,20 +184,17 @@ class _Sink:
         self.partial.unlink(missing_ok=True)
 
 
-# The reference kind of the ``source <kind>`` global attribute, from the product name's start; the
-# first prefix that matches wins (INSITU_ is a buoy; CMEMS-ALTI and CMEMS-WAV are altimeters).
-REFERENCE_KIND = (
-    ("KNMI", "scat"), ("INSITU_", "buoy"), ("CMEM", "alti"), ("CCI-", "alti"),
-    ("C3S-", "alti"), ("SWOT", "swot"), ("PODA", "swot"),
-)
+# The reference kind of the ``source <kind>`` global attribute, from the product name's start
+# (INSITU_ is a buoy; CMEMS-ALTI and CMEMS-WAV are altimeters): one table, in ``references``.
+REFERENCE_KIND = references.KIND_PREFIXES
 
 
 def reference_kind(product: str) -> str:
     """The ``source <kind>`` of a reference product name."""
-    for prefix, kind in REFERENCE_KIND:
-        if product.startswith(prefix):
-            return kind
-    raise KeyError(product)
+    kind = references.kind_of_product(product)
+    if kind is None:
+        raise KeyError(product)
+    return kind
 
 
 def _global_attributes(ref_sources, key, ancillary, production) -> dict:
@@ -228,7 +228,8 @@ def build_catalogues(product_dirs, start, end, out_dir, version="0.1", slc_looku
     sources = [make_source(name, folder) for name, folder in paths_by_source.items()]
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    counts, sinks = Counter(), {}
+    counts: Counter[str] = Counter()
+    sinks: dict[tuple, _Sink] = {}
 
     def meta_for(sink):
         attributes = {"stac_root": str(stac_root), "stac_days": f"{start}..{end}"}

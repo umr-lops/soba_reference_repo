@@ -11,18 +11,21 @@ jobs:
       contents: write   # the badge step pushes the badges branch (on main only)
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      # The environments of pyproject.toml ([tool.pixi.*]), installed from pixi.lock.
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
-          python-version: "3.11"
-          cache: pip
+          pixi-version: v0.77.0
+          manifest-path: pyproject.toml
+          environments: default
+          cache-write: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
-      - run: pip install -e '.[challenger]' pytest pytest-cov pre-commit
-      - run: pre-commit run --all-files --show-diff-on-failure
+      - run: pixi run precommit
+      - run: pixi run lint   # ruff, then mypy
       - run: >-
-          python -m pytest -q --cov=soba_reference_repo --cov-report=term
+          pixi run test --cov=soba_reference_repo --cov-report=term
           --cov-report=json:coverage.json --junitxml=junit.xml
       # Coverage and test-count badges: shields.io endpoint files on the orphan "badges" branch,
       # one commit replaced at each push to main (README badges read them from there).
@@ -31,7 +34,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python .github/scripts/write_badges.py coverage.json junit.xml badges
+          pixi run python .github/scripts/write_badges.py coverage.json junit.xml badges
           cd badges
           git init -q -b badges
           git add coverage.json tests.json
@@ -39,3 +42,17 @@ jobs:
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "Badges for ${GITHUB_SHA}"
           git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" badges
+
+  # requires-python is >=3.11 and the default environment has the latest Python: the suite also
+  # runs on the oldest one, so that users on 3.11 keep working.
+  oldest-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          pixi-version: v0.77.0
+          manifest-path: pyproject.toml
+          environments: py311
+          cache-write: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - run: pixi run -e py311 test

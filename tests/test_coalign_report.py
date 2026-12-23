@@ -6,10 +6,10 @@ from test_coalign_ancillary_ecmwf import write_wind
 from test_coalign_ancillary_tengeop import write_summary
 
 from soba_reference_repo.coalign.catalogue import build_catalogues
-from soba_reference_repo.catalogue_report import (
+from soba_reference_repo.reports.wv_catalogue import (
     build_coalign_report as build_report,
 )
-from soba_reference_repo.catalogue_report import (
+from soba_reference_repo.reports.wv_catalogue import (
     read_coalign_catalogues as read_catalogues,
 )
 
@@ -78,7 +78,7 @@ def test_read_catalogues_rejects_a_folder_without_catalogues_and_a_foreign_name(
 
 
 def test_flags_and_fill_rates_are_read_from_the_files(tmp_path):
-    from soba_reference_repo.catalogue_report import coalign_flags_table, coalign_stats
+    from soba_reference_repo.reports.wv_catalogue import coalign_flags_table, coalign_stats
     folder, _ = _build(tmp_path)
     entries = read_catalogues(folder)
     stats = coalign_stats([e for e in entries if e["kind"] == "HSCAT"])
@@ -93,7 +93,7 @@ def test_flags_and_fill_rates_are_read_from_the_files(tmp_path):
 
 
 def test_flags_without_ancillary_columns_leave_that_row_out(tmp_path):
-    from soba_reference_repo.catalogue_report import coalign_flags_table, coalign_stats
+    from soba_reference_repo.reports.wv_catalogue import coalign_flags_table, coalign_stats
     folder, _ = _build(tmp_path, ancillary=False)
     stats = coalign_stats(read_catalogues(folder))
     assert all("ancillary" not in s["flags"] for s in stats.values())
@@ -127,7 +127,7 @@ def test_the_report_compiles_to_a_pdf(tmp_path):
 
 
 def test_the_cli_writes_the_documents(tmp_path):
-    from soba_reference_repo.catalogue_report import main
+    from soba_reference_repo.reports.wv_catalogue import main
     folder, _ = _build(tmp_path)
     assert main(["--coalign", str(folder), "--output", str(tmp_path / "o"), "--no-compile"]) == 0
     assert (tmp_path / "o" / "S1_catalogue_WV_ALTI_0.1.tex").is_file()
@@ -137,7 +137,7 @@ def test_monthly_figure_has_a_bar_for_every_month_that_has_rows(tmp_path):
     """A month is plotted only when it holds matchups, with its count above the bar."""
     import pandas as pd
 
-    from soba_reference_repo.plotting import figure_monthly
+    from soba_reference_repo.reports.plotting import figure_monthly
     frame = pd.DataFrame({
         "sar_time": pd.to_datetime(["2026-06-30 23:00", "2026-06-30 23:10", "2026-07-01 00:10"]),
         "satellite": ["S1C", "S1D", "S1D"], "product": ["P"] * 3})
@@ -156,7 +156,7 @@ def _frame():
 
 
 def test_groups_list_the_values_present_most_rows_first():
-    from soba_reference_repo.plotting import group_values
+    from soba_reference_repo.reports.plotting import group_values
     frame = _frame()
     assert group_values(frame, "satellite") == ["S1C", "S1D"]
     assert group_values(frame, "mission") == ["HY-2B HSCAT", "HY-2C HSCAT"]
@@ -164,10 +164,10 @@ def test_groups_list_the_values_present_most_rows_first():
 
 
 def test_coverage_and_monthly_blocks_follow_the_groups(tmp_path):
-    from soba_reference_repo.catalogue_report import (
+    from soba_reference_repo.reports.wv_catalogue import (
         coalign_coverage_blocks as coverage_blocks,
     )
-    from soba_reference_repo.catalogue_report import (
+    from soba_reference_repo.reports.wv_catalogue import (
         coalign_monthly_blocks as monthly_blocks,
     )
     tex = coverage_blocks(_frame(), "img", tmp_path)
@@ -186,7 +186,7 @@ def test_coverage_and_monthly_blocks_follow_the_groups(tmp_path):
 def test_many_values_are_split_over_figures_of_three_panels(tmp_path):
     import pandas as pd
 
-    from soba_reference_repo.catalogue_report import (
+    from soba_reference_repo.reports.wv_catalogue import (
         coalign_coverage_blocks as coverage_blocks,
     )
     frame = pd.DataFrame({
@@ -204,7 +204,7 @@ def test_rows_are_placed_by_the_reference_point_and_older_files_by_their_sar_pos
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    from soba_reference_repo.catalogue_report import read_coalign_catalogues, read_coalign_frame
+    from soba_reference_repo.reports.wv_catalogue import read_coalign_catalogues, read_coalign_frame
 
     def write(name, **columns):
         table = pa.table({"sar_time": pa.array([1_700_000_000_000_000], pa.timestamp("us")),

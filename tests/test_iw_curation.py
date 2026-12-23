@@ -8,8 +8,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import curate_dataset, curation
-from soba_reference_repo import iw_catalogue_report as report
+from soba_reference_repo import curation
+from soba_reference_repo.curation import run as curate_dataset
+from soba_reference_repo.reports import grd_catalogue as report
 from soba_reference_repo.coalign import iw
 from soba_reference_repo.coalign.catalogue import build_catalogues
 
