@@ -8,6 +8,7 @@ batch and never loaded whole.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -273,6 +274,14 @@ def _validate_clause(clause):
             operation != "angle_diff_le" or comparison[1] <= 180
         ):
             return
+    if operation == "metric_abs_lt" and len(clause) == 3:
+        spec = clause[2]
+        if (isinstance(spec, list) and len(spec) == 3
+                and isinstance(spec[0], str) and spec[0]
+                and isinstance(spec[1], str) and spec[1]
+                and type(spec[2]) in (int, float) and math.isfinite(float(spec[2]))
+                and spec[2] > 0):
+            return
     if operation == "not_in_window_for" and len(clause) == 3:
         window = clause[2]
         if (isinstance(window, list) and len(window) == 4
@@ -315,7 +324,7 @@ def read_recipe(path):
         {
             "reference", "reference_variable", "output_dir", "production_date",
             "version", "compile", "report", "catalogues", "quality_disclaimers",
-            "rename_columns", "mode",
+            "rename_columns", "mode", "metric_tables",
         },
         {"reference", "output_dir", "production_date", "version", "catalogues"},
     )
@@ -433,6 +442,13 @@ def read_recipe(path):
                     raise ValueError("clauses must be nonempty")
                 for clause in rule["clauses"]:
                     _validate_clause(clause)
+    recipe["metric_tables"] = _read_metric_table_specs(recipe.get("metric_tables", {}), path)
+    for catalogue in recipe["catalogues"]:
+        for rule in catalogue["rules"]:
+            for clause in rule.get("clauses", []):
+                if clause[1] == "metric_abs_lt" and clause[2][0] not in recipe["metric_tables"]:
+                    raise ValueError(
+                        f"rule {rule['id']}: no [metric_tables.{clause[2][0]}] in the recipe")
     if isinstance(recipe.get("quality_disclaimers"), str):
         qd_path = (path.parent / recipe["quality_disclaimers"]).resolve()
         if any(char in str(qd_path) for char in ("|", "\n", "\r")):
@@ -450,6 +466,8 @@ def clause_mask(frame, clause, context=None):
         if flagged is None:
             raise ValueError("qd_flagged rule requires the quality_disclaimers config")
         return ~flagged_safe_mask(frame, clause[2], flagged)
+    if operation == "metric_abs_lt":
+        return _metric_mask(frame, clause, context)[0]
     if column not in frame:
         raise ValueError(f"missing filter column: {column}")
     if operation == "in":
@@ -557,6 +575,137 @@ def _imagette_circstd_mask(frame, clause):
     }
 
 
+def _read_metric_table_specs(specs, recipe_path):
+    """Validate the ``[metric_tables.<name>]`` tables of a recipe and resolve their paths."""
+    if not isinstance(specs, dict):
+        raise ValueError("metric_tables must be a table of tables")
+    out = {}
+    for name, spec in specs.items():
+        _keys(spec, {"path", "group_by", "min_count", "untested"},
+              {"path", "group_by", "untested"})
+        if not isinstance(spec["path"], str) or not spec["path"]:
+            raise ValueError(f"metric_tables.{name}: path must be a string")
+        table_path = (recipe_path.parent / spec["path"]).resolve()
+        if any(char in str(table_path) for char in ("|", "\n", "\r")):
+            raise ValueError(f"metric_tables.{name}: unsafe path for the LaTeX report")
+        if not table_path.is_file():
+            raise FileNotFoundError(f"metric_tables.{name}: missing table {table_path}")
+        group_by = spec["group_by"]
+        if (not isinstance(group_by, list) or not group_by
+                or not all(isinstance(item, str) and item and item.count(":") <= 1
+                           and (":" not in item or item.endswith(":year")) for item in group_by)
+                or len(set(group_by)) != len(group_by)):
+            raise ValueError(f"metric_tables.{name}: group_by must list catalogue columns, "
+                             "each as 'column' or 'column:year'")
+        if spec["untested"] not in ("keep", "drop"):
+            raise ValueError(f"metric_tables.{name}: untested must be 'keep' or 'drop'")
+        min_count = spec.get("min_count", 1)
+        if type(min_count) is not int or min_count < 1:
+            raise ValueError(f"metric_tables.{name}: min_count must be an integer >= 1")
+        out[name] = {"path": table_path, "group_by": group_by, "min_count": min_count,
+                     "untested": spec["untested"]}
+    return out
+
+
+def _group_key_columns(group_by):
+    """Table column of each group_by item: 'col' -> 'col', 'col:year' -> 'col_year'."""
+    return [item.replace(":year", "_year") for item in group_by]
+
+
+def load_metric_tables(specs):
+    """Read the metric tables of a recipe: one row per group, with ``count`` and the metrics."""
+    tables = {}
+    for name, spec in specs.items():
+        frame = pd.read_parquet(spec["path"])
+        keys = _group_key_columns(spec["group_by"])
+        missing = [column for column in (*keys, "count") if column not in frame]
+        if missing:
+            raise ValueError(f"metric_tables.{name}: the table has no column {missing}")
+        if frame.duplicated(keys).any():
+            raise ValueError(f"metric_tables.{name}: a group appears twice in the table")
+        for item, key in zip(spec["group_by"], keys):
+            frame[key] = frame[key].astype("Int64" if item.endswith(":year") else "string")
+        digest = hashlib.sha256(spec["path"].read_bytes()).hexdigest()
+        tables[name] = {**spec, "frame": frame, "sha256": digest,
+                        "keys": keys}
+    return tables
+
+
+def check_metric_clauses(rules, tables):
+    """Fail before any output when a rule names a table or a metric that is not there."""
+    for rule in rules:
+        if not rule.get("enabled", True):
+            continue
+        for clause in rule["clauses"]:
+            if clause[1] != "metric_abs_lt":
+                continue
+            name, metric, _ = clause[2]
+            if name not in tables:
+                raise ValueError(f"rule {rule['id']}: no [metric_tables.{name}] in the recipe")
+            if metric not in tables[name]["frame"] or metric in ("count", *tables[name]["keys"]):
+                raise ValueError(f"rule {rule['id']}: the table {name} has no metric {metric!r}")
+
+
+def describe_metric_tables(tables):
+    """What the manifest records about each table: its file, hash, size and settings."""
+    return {name: {"path": str(table["path"]), "sha256": table["sha256"],
+                   "rows": len(table["frame"]), "group_by": table["group_by"],
+                   "min_count": table["min_count"], "untested": table["untested"],
+                   "attributes": {key.decode(): value.decode() for key, value in
+                                  (pq.read_schema(table["path"]).metadata or {}).items()
+                                  if not key.startswith(b"ARROW")}}
+            for name, table in tables.items()}
+
+
+def _metric_mask(frame, clause, context):
+    """Keep the rows whose group has |metric| below the threshold (see ``metric_abs_lt``).
+
+    The group of a row is read from the catalogue columns of ``group_by``; its count and metrics
+    come from the table. A group missing from the table or with fewer than ``min_count`` points
+    is untested: kept or dropped as the table says.
+    """
+    column = clause[0]
+    name, metric, threshold = clause[2]
+    tables = (context or {}).get("metric_tables") or {}
+    if name not in tables:
+        raise ValueError(f"metric table {name!r} is not loaded "
+                         "(only soba_curate_dataset loads [metric_tables])")
+    table = tables[name]
+    if column not in frame:
+        raise ValueError(f"missing filter column: {column}")
+    if metric not in table["frame"]:
+        raise ValueError(f"the table {name} has no metric {metric!r}")
+    keys = {}
+    for item, table_column in zip(table["group_by"], table["keys"]):
+        source = item.split(":")[0]
+        if source not in frame:
+            raise ValueError(f"missing filter column: {source}")
+        if item.endswith(":year"):
+            keys[table_column] = pd.to_datetime(frame[source], utc=True,
+                                                errors="coerce").dt.year.astype("Int64")
+        else:
+            keys[table_column] = frame[source].astype("string")
+    wanted = pd.DataFrame(keys, index=frame.index)
+    reference = table["frame"][[*table["keys"], "count", metric]]
+    joined = wanted.reset_index().merge(reference, on=table["keys"], how="left")
+    joined.index = frame.index
+    count = pd.to_numeric(joined["count"], errors="coerce")
+    value = pd.to_numeric(joined[metric], errors="coerce")
+    tested = (count >= table["min_count"]) & value.notna() & pd.Series(
+        wanted.notna().all(axis=1), index=frame.index)
+    agrees = value.abs() < threshold
+    keep = agrees.where(tested, table["untested"] == "keep").fillna(False).astype(bool)
+    rejected = tested & ~agrees
+    rejected_groups = wanted[rejected].drop_duplicates()
+    prefix = f"{name}_{metric}"
+    return keep, {
+        f"{prefix}_tested_rows": int(tested.sum()),
+        f"{prefix}_rejected_rows": int(rejected.sum()),
+        f"{prefix}_rejected_groups": len(rejected_groups),
+        f"{prefix}_untested_rows": int((~tested).sum()),
+    }
+
+
 def curate_frame(frame, rules, context=None):
     """Filter raw source columns cumulatively and retain original row indices."""
     validate_rule_order(rules)
@@ -571,6 +720,10 @@ def curate_frame(frame, rules, context=None):
             for clause in rule["clauses"]:
                 if clause[1] == "imagette_circstd_le":
                     mask, diagnostics = _imagette_circstd_mask(selected, clause)
+                elif clause[1] == "metric_abs_lt":
+                    clause_keep, clause_diagnostics = _metric_mask(selected, clause, context)
+                    mask &= clause_keep
+                    diagnostics.update(clause_diagnostics)
                 else:
                     mask &= clause_mask(selected, clause, context)
             selected = selected.loc[mask].copy()

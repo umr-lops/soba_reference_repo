@@ -1,0 +1,78 @@
+# Wave buoy recipe v0.2: the SAR date rules and the agreement with WW3 (metric_abs_lt).
+# The table gives, for each buoy and year, the bias and RMSE of the daily Hs against WW3
+# (days with both). A buoy-year with a bias or an RMSE of 0.45 m or more loses its rows. The
+# buoy-years that have fewer than 30 days or are not in the table are kept (untested = "keep").
+# Copy it, set the paths, the output_dir and the version, then run
+#   soba_curate_dataset --recipe <this file>
+reference = "buoy"
+output_dir = "../runs/buoy-0.2"
+production_date = "20261223"
+version = "0.2"
+compile = false
+report = false
+
+[metric_tables.ww3]
+path = "../data/buoy_year_swh_vs_ww3_0.1.parquet"
+group_by = ["platform_id_buoy", "ref_time:year"]
+min_count = 30
+untested = "keep"
+
+[[catalogues]]
+mission = "S1A"
+path = "../data/S1A_coaligned_catalogue_WV_20210507_20260314_20261222_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2024-11-25"
+clauses = [["sar_time", "date_gt", "2024-11-25"]]
+
+[[catalogues.rules]]
+id = "ww3_agreement"
+name = "Hs agrees with WW3: bias and RMSE of the buoy-year below 0.45 m"
+clauses = [["swh_buoy", "metric_abs_lt", ["ww3", "bias", 0.45]],
+           ["swh_buoy", "metric_abs_lt", ["ww3", "rmse", 0.45]]]
+
+[[catalogues]]
+mission = "S1B"
+path = "../data/S1B_coaligned_catalogue_WV_20200701_20211218_20261222_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2020-06-30"
+clauses = [["sar_time", "date_gt", "2020-06-30"]]
+
+[[catalogues.rules]]
+id = "ww3_agreement"
+name = "Hs agrees with WW3: bias and RMSE of the buoy-year below 0.45 m"
+clauses = [["swh_buoy", "metric_abs_lt", ["ww3", "bias", 0.45]],
+           ["swh_buoy", "metric_abs_lt", ["ww3", "rmse", 0.45]]]
+
+[[catalogues]]
+mission = "S1C"
+path = "../data/S1C_coaligned_catalogue_WV_20250423_20261218_20261222_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2025-05-06"
+clauses = [["sar_time", "date_gt", "2025-05-06"]]
+
+[[catalogues.rules]]
+id = "ww3_agreement"
+name = "Hs agrees with WW3: bias and RMSE of the buoy-year below 0.45 m"
+clauses = [["swh_buoy", "metric_abs_lt", ["ww3", "bias", 0.45]],
+           ["swh_buoy", "metric_abs_lt", ["ww3", "rmse", 0.45]]]
+
+[[catalogues]]
+mission = "S1D"
+path = "../data/S1D_coaligned_catalogue_WV_20260112_20261215_20261222_SV_INSITU_CMEMS_WAVE_CERSAT_0.1.parquet"
+
+[[catalogues.rules]]
+id = "sar_start"
+name = "SAR acquisitions after 2026-06-03"
+clauses = [["sar_time", "date_gt", "2026-06-03"]]
+
+[[catalogues.rules]]
+id = "ww3_agreement"
+name = "Hs agrees with WW3: bias and RMSE of the buoy-year below 0.45 m"
+clauses = [["swh_buoy", "metric_abs_lt", ["ww3", "bias", 0.45]],
+           ["swh_buoy", "metric_abs_lt", ["ww3", "rmse", 0.45]]]
