@@ -1,33 +1,43 @@
 Bootstrap: docker
-From: condaforge/miniforge3:latest
+From: ubuntu:24.04
 
+# Every command of the package, with the dependencies of pixi.lock: the versions CI tests.
+#
 # Build from a checkout of this repository:
 #
-#     apptainer build /tmp/soba_reference_repo.sif apptainer.def
+#     apptainer build soba_reference_repo.sif apptainer.def
 #
-# then run it like the console script:
+# then run a command, binding the folders its recipe reads and writes:
 #
-#     apptainer run /tmp/soba_reference_repo.sif --help
+#     apptainer run --bind /path/to/data soba_reference_repo.sif soba_build_coalign --recipe r.toml
 #
-# The package is installed in editable mode; bundled report assets live in the package wheel
-# or, in this checkout, under the repository assets directory.
+# Without a command name, `apptainer run` runs soba_create_test_dataset, as earlier images did.
 #
-# netCDF4 comes from conda-forge, not pip: the Bremen sea ice files are HDF4, which only the
-# conda-forge libnetcdf reads (the pip wheel fails with "NetCDF: Attempt to use feature that was
-# not turned on when netCDF was built").
+# - Python packages: pixi's `default` environment, installed from pixi.lock (`--locked`). netCDF4
+#   comes from conda-forge, not pip: the Bremen sea ice files are HDF4, which only the conda-forge
+#   libnetcdf reads (the pip wheel fails with "NetCDF: Attempt to use feature that was not turned
+#   on when netCDF was built").
+# - Report PDFs: pdflatex from Ubuntu's TeX Live. tectonic (pixi's `pdf` environment) downloads
+#   its TeX files on first use, which a node without network access cannot do.
+# - The image holds no git history, so the files it writes record the package version
+#   (`library version`: `version X.Y.Z`), not a commit.
 
 %files
     pyproject.toml /opt/soba_reference_repo/pyproject.toml
+    pixi.lock /opt/soba_reference_repo/pixi.lock
     README.md /opt/soba_reference_repo/README.md
     LICENSE /opt/soba_reference_repo/LICENSE
     src /opt/soba_reference_repo/src
     assets /opt/soba_reference_repo/assets
 
 %post
+    export DEBIAN_FRONTEND=noninteractive
     apt-get update
     # the last two are not pulled in by the others, and the template needs both:
     # datetime2 loads tracklang (plain-generic) and the body font is Latin Modern
     apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
         texlive-latex-recommended \
         texlive-latex-extra \
         texlive-pictures \
@@ -36,32 +46,74 @@ From: condaforge/miniforge3:latest
         lmodern
     rm -rf /var/lib/apt/lists/*
 
-    # a separate environment: the base one runs conda and is not downgraded in place
-    conda create -y -n soba -c conda-forge --override-channels python=3.11 netcdf4
-    conda clean -y -a
-    # netCDF4 is already there: pip keeps the conda build
-    /opt/conda/envs/soba/bin/python -m pip install --no-cache-dir -e '/opt/soba_reference_repo[challenger]'
+    # the pixi version of CI (setup-pixi in .github/workflows), which wrote pixi.lock
+    PIXI_VERSION=0.77.0
+    curl -fsSL -o /usr/local/bin/pixi \
+        "https://github.com/prefix-dev/pixi/releases/download/v${PIXI_VERSION}/pixi-x86_64-unknown-linux-musl"
+    chmod 755 /usr/local/bin/pixi
+
+    cd /opt/soba_reference_repo
+    export PIXI_CACHE_DIR=/tmp/pixi-cache   # downloads, not kept in the image
+    pixi install --locked -e default
+    rm -rf /tmp/pixi-cache
+    find /opt/soba_reference_repo/src -name __pycache__ -prune -exec rm -rf {} +
 
 %environment
-    export PATH=/opt/conda/envs/soba/bin:$PATH
+    export CONDA_PREFIX=/opt/soba_reference_repo/.pixi/envs/default
+    export PATH=/opt/soba_reference_repo/.pixi/envs/default/bin:$PATH
+    # only the image's packages: Apptainer mounts $HOME, and a pip --user copy in ~/.local would
+    # otherwise be imported first
+    export PYTHONNOUSERSITE=1
     export MPLBACKEND=Agg
     export PYTHONUNBUFFERED=1
 
 %runscript
-    exec soba_reference_repo "$@"
+    # apptainer run <image> soba_<command> [options]: that command;
+    # apptainer run <image> [options]: soba_create_test_dataset, as with earlier images
+    case "${1-}" in
+        soba_*) exec "$@" ;;
+        *) exec soba_reference_repo "$@" ;;
+    esac
+
+%test
+    # run at the end of the build, and by `apptainer test <image>`
+    python -c "import soba_reference_repo, netCDF4, cdsodatacli"
+    soba_build_coalign --help > /dev/null
+    soba_curate_dataset --help > /dev/null
+    pdflatex --version > /dev/null
 
 %labels
     org.soba.tool soba_reference_repo
-    org.soba.description Recipe-driven reference TEST/TARGET exporter
+    org.soba.description Recipe-driven SOBA reference datasets for SAR missions (Sentinel-1, RCM)
+    org.soba.environment pixi default environment, from pixi.lock
 
 %help
-    Create a SWOT WV reference TEST/TARGET pair and report from a TOML recipe:
+    SOBA reference datasets for SAR missions (Sentinel-1, RCM), from TOML recipes.
+
+    Run a command, binding the folders its recipe reads and writes:
+
+        apptainer run --bind /path/to/data soba_reference_repo.sif <command> --recipe recipe.toml
+
+    Commands (each lists its options with --help):
+
+        soba_build_coalign           co-aligned catalogues (WV, IW, RCM beam families)
+        soba_curate_dataset          curated datasets and their reports
+        soba_create_test_dataset     TEST / TARGET datasets (SWOT, HSCAT, IW TEST)
+        soba_create_target_dataset   TARGET from published TEST files
+        soba_produce_challenger      CHALLENGER file
+        soba_validate_parquets       validation of catalogue, curated, TEST / TARGET / CHALLENGER files
+        soba_wv_catalogue_report, soba_iw_catalogue_report, soba_rcm_catalogue_report
+                                     catalogue reports (PDF and HTML)
+        soba_html_report             interactive HTML producer report
+        soba_rename_test_references  WV TEST 0.1 files with the spec 1.9.0 column names
+
+    Without a command name, `apptainer run` runs soba_create_test_dataset:
 
         apptainer run --bind /path/to/data:/data soba_reference_repo.sif \
             --recipe /data/reference.toml
 
     Create an ESA CCI Sea State WV CHALLENGER beside the NetCDF archive:
 
-        apptainer exec --bind /path/to/archive:/archive:ro \
+        apptainer run --bind /path/to/archive:/archive:ro \
             --bind /path/to/work:/work soba_reference_repo.sif \
             soba_produce_challenger --recipe /work/challenger.toml

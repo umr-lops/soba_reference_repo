@@ -85,6 +85,11 @@ working). Earlier versions are described in the
     (`reports.grd_catalogue`, `reports.wv_catalogue`).
 - The format checks follow spec 1.9.0 (was 1.7.0).
 - The package description names Sentinel-1 and RCM.
+- **Apptainer image** (`apptainer.def`): it installs pixi's `default` environment from
+  `pixi.lock`, the versions CI tests. It now also finds the OCN / SLC twins of IW catalogues
+  (`cdsodatacli`). `apptainer run <image> soba_<command> ...` runs any command of the package.
+  Without a command name, it still runs `soba_create_test_dataset`. A `pip --user` copy in the
+  mounted home is no longer imported.
 
 ### Fixed
 
