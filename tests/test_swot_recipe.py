@@ -7,8 +7,8 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo.create_test_dataset import main as cli_main
-from soba_reference_repo import swot_test
+from soba_reference_repo.benchmark.create_test import main as cli_main
+from soba_reference_repo.benchmark import swot as swot_test
 from test_swot_test import source_row
 from report_checks import assert_report_layout
 

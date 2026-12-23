@@ -6,7 +6,7 @@ import pandas as pd
 matplotlib.use("Agg")
 from matplotlib import pyplot as plt  # noqa: E402
 
-from soba_reference_repo import plotting  # noqa: E402
+from soba_reference_repo.reports import plotting  # noqa: E402
 
 
 def frame(months):

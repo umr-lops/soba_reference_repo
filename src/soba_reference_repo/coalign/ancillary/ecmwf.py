@@ -18,8 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import Source
-from .grid import nearest_index
+from soba_reference_repo.coalign.ancillary import Source
+from soba_reference_repo.coalign.ancillary.grid import nearest_index
 
 EPOCH = datetime(1990, 1, 1)  # the files count hours since 1990-01-01
 SPEED, DIRECTION = "ECMWF_Wind_Speed", "ECMWF_Wind_Direction"

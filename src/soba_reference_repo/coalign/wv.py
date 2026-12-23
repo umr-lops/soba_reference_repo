@@ -14,11 +14,11 @@ from pathlib import Path
 import pandas as pd
 import pyarrow as pa
 
-from .catalogue import Mode
-from .products import Reference, product_name, reference_for
-from .rows import KEY_DECIMALS, as_flag, as_float, stac_time
-from .sar import PLATFORM, href_path, safe_dir_of
-from .stac import find_days, iter_items, read_manifest
+from soba_reference_repo.coalign.catalogue import Mode
+from soba_reference_repo.coalign.products import Reference, product_name, reference_for
+from soba_reference_repo.coalign.rows import KEY_DECIMALS, as_flag, as_float, stac_time
+from soba_reference_repo.coalign.sar import PLATFORM, href_path, safe_dir_of
+from soba_reference_repo.coalign.stac import find_days, iter_items, read_manifest
 
 SAR_MODE = "WV"
 POLARIZATION = {"VV": "SV", "HH": "SH"}  # WV is single polarization
@@ -111,11 +111,11 @@ def slc_safe_dir(ocn_safe_dir: Path) -> Path | None:
     if "/L2/WV/" not in str(ocn_safe_dir) or "_OCN__2S" not in ocn_safe_dir.name:
         raise ValueError(f"not an OCN WV SAFE path: {ocn_safe_dir}")
     swap = {"/L2/WV/": "/L1/WV/", "_OCN__2S": "_SLC__1S"}
-    day = str(ocn_safe_dir.parent)
+    folder = str(ocn_safe_dir.parent)
     name = ocn_safe_dir.name
     for old, new in swap.items():
-        day, name = day.replace(old, new), name.replace(old, new)
-    day = Path(day)
+        folder, name = folder.replace(old, new), name.replace(old, new)
+    day = Path(folder)
     prefix = name.removesuffix(".SAFE").rsplit("_", 1)[0]
     hits = [n for n in _listing(str(day)) if n.startswith(prefix + "_") and n.endswith(".SAFE")]
     return day / hits[0] if len(hits) == 1 else None

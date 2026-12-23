@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from soba_reference_repo import iw_catalogue_report as report
+from soba_reference_repo.reports import grd_catalogue as report
 from soba_reference_repo.coalign import iw
 from soba_reference_repo.coalign.catalogue import build_catalogues
 

@@ -8,7 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from test_swot_test import source_row, catalogue_path
-from soba_reference_repo.swot_test import apply_quality_filters, read_swot_catalogue
+from soba_reference_repo.benchmark.swot import apply_quality_filters, read_swot_catalogue
 
 import pytest
 

@@ -8,7 +8,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import curation, curate_dataset
+from soba_reference_repo import curation
+from soba_reference_repo.curation import run as curate_dataset
 
 CCI_PRODUCT = "CCI-SEATSTATE_ALTI_L2P-V5"
 CMEMS_PRODUCT = "CMEMS-ALTI-L3-VAVH"
@@ -198,7 +199,7 @@ def test_curate_dataset_rejects_non_altimeter_reference(tmp_path):
 def test_create_test_dataset_routes_altimeter_to_curate_command(tmp_path):
     # soba_create_test_dataset must refuse curation-only recipes and point to
     # the dedicated soba_curate_dataset command (no TEST/TARGET pair here).
-    from soba_reference_repo import create_test_dataset
+    from soba_reference_repo.benchmark import create_test as create_test_dataset
 
     p1 = write_alti_source(tmp_path, "S1A", CCI_PRODUCT)
     recipe = tmp_path / "recipe.toml"

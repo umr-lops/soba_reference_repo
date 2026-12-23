@@ -8,10 +8,11 @@ import pyarrow.parquet as pq
 import pytest
 from coalign_fixtures import make_archive, make_item, point, write_day
 
-from soba_reference_repo import curate_dataset, curation
+from soba_reference_repo import curation
+from soba_reference_repo.curation import run as curate_dataset
 from soba_reference_repo.coalign.catalogue import build_catalogues
 from soba_reference_repo.coalign.wv import slc_safe_dir
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 PRODUCT = "INSITU_CMEMS_WAVE_CERSAT"
 NAME = f"S1C_coaligned_catalogue_WV_20261119_20261119_20261126_SV_{PRODUCT}_0.1.parquet"
@@ -217,7 +218,7 @@ def test_the_report_is_rebuilt_from_the_run_folder_with_its_html(tmp_path):
 
 
 def test_the_html_report_counts_what_the_date_rule_removed(tmp_path):
-    from soba_reference_repo.html_report import build_payload
+    from soba_reference_repo.reports.html import build_payload
 
     catalogue = build_buoy_catalogue(tmp_path)
     with_sar_times(catalogue, [dt.datetime(2026, 11, 18, 23, 0), dt.datetime(2026, 11, 20, 1, 0),
@@ -278,7 +279,7 @@ def test_a_run_where_every_catalogue_is_empty_completes_with_no_file(tmp_path):
 
 
 def test_the_html_page_names_a_source_with_no_file(tmp_path):
-    from soba_reference_repo.html_report import build_payload
+    from soba_reference_repo.reports.html import build_payload
 
     first = with_sar_times(build_buoy_catalogue(tmp_path), [dt.datetime(2026, 11, 20, 1, 0)] * 3)
     second = tmp_path / NAME.replace("_SV_", "_SH_")

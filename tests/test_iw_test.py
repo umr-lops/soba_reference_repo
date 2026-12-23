@@ -7,9 +7,11 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import create_target_dataset, create_test_dataset, validator
-from soba_reference_repo.iw_test import output_columns, read_recipe, read_safe_list
-from soba_reference_repo.product_format import validate_product
+from soba_reference_repo.benchmark import create_target as create_target_dataset
+from soba_reference_repo.benchmark import create_test as create_test_dataset
+from soba_reference_repo.validation import benchmark as validator
+from soba_reference_repo.benchmark.iw_test import output_columns, read_recipe, read_safe_list
+from soba_reference_repo.benchmark.product_format import validate_product
 
 SAFES = [
     f"S1A_IW_GRDH_1SDV_2025020{day}T071250_2025020{day}T071319_057728_071DD2_C5A{day}.SAFE"
@@ -218,3 +220,12 @@ def test_validation_errors(recipe, change, message):
     pq.write_table(change(pq.read_table(path)), path)
     with pytest.raises(ValueError, match=message):
         validate_product(path)
+
+
+def test_a_file_name_outside_the_spec_is_named_in_the_error(tmp_path):
+    from soba_reference_repo.benchmark import iw_test, product_format
+
+    with pytest.raises(ValueError, match="not a curated IW dataset: notes.parquet"):
+        iw_test._curated_product("notes.parquet")
+    with pytest.raises(ValueError, match="file name of the spec: notes.parquet"):
+        product_format.write_report(tmp_path / "notes.parquet", tmp_path / "notes.html")

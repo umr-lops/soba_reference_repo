@@ -3,7 +3,7 @@
 import pyarrow.parquet as pq
 from coalign_fixtures import make_archive, make_item, point, write_day
 
-from soba_reference_repo.catalogue_report import (
+from soba_reference_repo.reports.wv_catalogue import (
     COALIGN_DESCRIPTIONS,
     build_coalign_report,
     coalign_flags_table,

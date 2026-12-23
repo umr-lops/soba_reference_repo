@@ -7,24 +7,24 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo.create_test_dataset import main as cli_main
+from soba_reference_repo.benchmark.create_test import main as cli_main
 from soba_reference_repo.curation import curate_frame, resolve_rules
-from soba_reference_repo.hscat_report import (
+from soba_reference_repo.reports.hscat import (
     _annual_tick_indices,
     _filter_expression,
     _filter_tables,
 )
-from soba_reference_repo.hscat_test import (
+from soba_reference_repo.benchmark.hscat import (
     HSCAT_DEFAULT_RULES,
     build_scat_frames,
     validate_scat_file,
     write_scat_pair_chunked,
 )
-from soba_reference_repo.quality_disclaimers import (
+from soba_reference_repo.curation.quality_disclaimers import (
     apply_flagged_mask,
     load_flagged_safe_basenames,
 )
-from soba_reference_repo.validator import main as validate_main, validate_file
+from soba_reference_repo.validation.benchmark import main as validate_main, validate_file
 from report_checks import assert_report_layout
 
 

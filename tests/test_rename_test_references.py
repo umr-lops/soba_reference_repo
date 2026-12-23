@@ -5,7 +5,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import create_target_dataset, rename_test_references, validator
+from soba_reference_repo.benchmark import create_target as create_target_dataset
+from soba_reference_repo.benchmark import rename_test_references
+from soba_reference_repo.validation import benchmark as validator
 
 NAME = "S1_reference_test_dataset_WV_20261119_swh_0.1.parquet"
 NEW = "S1_reference_test_dataset_WV_20261223_swh_0.2.parquet"

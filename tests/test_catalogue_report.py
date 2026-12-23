@@ -7,7 +7,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from soba_reference_repo.catalogue_report import (
+from soba_reference_repo.reports.wv_catalogue import (
     _dedup_by_mission_db,
     build_catalogue_report,
 )
@@ -151,7 +151,7 @@ def test_build_catalogue_report_all_sar_units_and_per_db_tables(tmp_path):
 
 
 def test_file_version_rows_use_filename_production_date():
-    from soba_reference_repo.catalogue_report import _file_version_rows
+    from soba_reference_repo.reports.wv_catalogue import _file_version_rows
     s1a = ("S1A_coaligned_catalogue_WV_20150319T134347_20251231T192542_"
             "20261018T021205_SV_CCI-SEATSTATE_ALTI_L2P-V5_1.0.parquet")
     s1d = ("S1D_coaligned_catalogue_WV_20260107T022525_20261014T000306_"
@@ -168,7 +168,7 @@ def test_file_version_rows_use_filename_production_date():
 
 
 def test_read_catalogue_tags_mission_and_database(tmp_path):
-    from soba_reference_repo.catalogue_report import _read_catalogue
+    from soba_reference_repo.reports.wv_catalogue import _read_catalogue
     run, paths = _build_catalogue_run(tmp_path)
     frame = _read_catalogue(_catalogues(paths))
     assert "_curation_mission" in frame.columns and "_source_db" in frame.columns

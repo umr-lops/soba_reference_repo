@@ -10,7 +10,7 @@ from coalign_fixtures import make_archive, make_item, point, write_day
 from soba_reference_repo.coalign import catalogue, wv
 from soba_reference_repo.coalign.catalogue import build_catalogues
 from soba_reference_repo.coalign.wv import columns
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 DAYS = [f"2026-11-{d:02d}" for d in range(10, 16)]
 

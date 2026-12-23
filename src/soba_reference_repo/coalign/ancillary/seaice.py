@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import Source
+from soba_reference_repo.coalign.ancillary import Source
 
 COLUMN = "sea_ice_concentration"
 A, E = 6378273.0, 0.081816153            # Hughes 1980 ellipsoid (NSIDC polar stereographic)

@@ -1,7 +1,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from soba_reference_repo.plotting import plot_mission_distribution
+from soba_reference_repo.reports.plotting import plot_mission_distribution
 
 
 def test_mission_distribution_overlays_normalized_histograms_with_headroom():

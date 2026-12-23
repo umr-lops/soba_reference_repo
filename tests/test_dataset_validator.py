@@ -5,8 +5,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import validator
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation import benchmark as validator
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 CATALOGUE = ("S1A_coaligned_catalogue_WV_20241126_20250630_20261117_SV_"
              "CMEMS-WAV-L3-ALTI-TAC_2.0.parquet")

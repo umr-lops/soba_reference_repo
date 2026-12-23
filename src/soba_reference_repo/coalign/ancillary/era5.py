@@ -20,9 +20,9 @@ from pathlib import Path
 
 import numpy as np
 
-from . import Source
-from .ecmwf import hour_of, speed_direction
-from .grid import nearest_index
+from soba_reference_repo.coalign.ancillary import Source
+from soba_reference_repo.coalign.ancillary.ecmwf import hour_of, speed_direction
+from soba_reference_repo.coalign.ancillary.grid import nearest_index
 
 SPEED, DIRECTION = "ERA5_Wind_Speed", "ERA5_Wind_Direction"
 UNITS = ("m s**-1", "m s-1", "m/s")

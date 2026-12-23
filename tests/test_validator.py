@@ -4,7 +4,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from soba_reference_repo import validator, swot_test
+from soba_reference_repo.validation import benchmark as validator
+from soba_reference_repo.benchmark import swot as swot_test
 
 
 def product_table(role):

@@ -13,7 +13,7 @@ from soba_reference_repo.coalign import iw
 from soba_reference_repo.coalign.ancillary import gebco, make
 from soba_reference_repo.coalign.ancillary.gebco import DEPTH, Gebco, gebco_file
 from soba_reference_repo.coalign.catalogue import build_catalogues
-from soba_reference_repo.dataset_validator import validate_dataset
+from soba_reference_repo.validation.catalogue import validate_dataset
 
 STEP = 0.25
 LATS = np.arange(-70.0 + STEP / 2, -60.0, STEP)     # cell centres, ascending like GEBCO

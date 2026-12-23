@@ -18,8 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import Source
-from .grid import nearest_index
+from soba_reference_repo.coalign.ancillary import Source
+from soba_reference_repo.coalign.ancillary.grid import nearest_index
 
 DEPTH = "bathymetry"
 ROW_CACHE = 2048  # latitude rows kept (86,400 float32 each: about 700 MB at most)

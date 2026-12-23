@@ -28,7 +28,8 @@ def test_paths_are_resolved_relative_to_the_recipe(tmp_path):
     assert recipe["stac_root"] == (tmp_path / "stac").resolve()
     assert recipe["output_dir"] == (tmp_path / "out").resolve()
     assert recipe["ancillary"] == {"tengeop": (tmp_path / "dl").resolve()}
-    assert recipe["satellites"] is None
+    assert recipe["sar_missions"] is None
+    assert recipe["satellites"] is None              # the former name, still in the recipe
 
 
 def test_ancillary_table_is_optional(tmp_path):
@@ -44,11 +45,54 @@ def test_ancillary_table_is_optional(tmp_path):
     (BASE.replace('["scat/hscat_hy-2b_25km"]', "[]"), "products"),
     (BASE + '[ancillary]\nnonsense = "/x"\n', "unknown ancillary"),
     (BASE + '[ancillary]\ntengeop = 3\n', "path"),
-    (BASE + 'satellites = ["S1X"]\n', "satellites"),
+    (BASE + 'satellites = ["S1X"]\n', "satellites"),            # as on main: old callers match it
+    (BASE + 'sar_missions = ["S1X"]\n', "sar_missions .* must be a list of S1A..S1D"),
+    (BASE + 'sar_missions = ["S1A"]\nsatellites = ["S1A"]\n', "same key"),
+    (BASE + 'sar_missions = ["RCM1"]\n', "S1A..S1D"),
 ])
 def test_invalid_recipes_are_rejected(tmp_path, text, message):
     with pytest.raises(ValueError, match=message):
         read_recipe(write(tmp_path, text))
+
+
+def test_recipes_written_with_the_former_names_still_work(tmp_path):
+    from soba_reference_repo import spec
+    from soba_reference_repo.coalign.recipe import SATELLITE
+
+    recipe = read_recipe(write(tmp_path, BASE + 'satellites = ["S1A", "S1C"]\n'))
+    assert recipe["sar_missions"] == recipe["satellites"] == ["S1A", "S1C"]
+    assert SATELLITE is spec.S1_MISSION_RE and SATELLITE.fullmatch("S1D")
+
+
+def test_a_product_named_without_the_platform_folder_is_found_under_it(tmp_path):
+    """soba_matchups moved its collections to s1/ (and rcm/): an older recipe still builds."""
+    ocn_dir = make_archive(tmp_path / "arch")
+    write_day(tmp_path / "stac" / "s1" / "scat" / "hscat_hy-2b_25km", "2026-11-19",
+              [make_item(ocn_dir, 1, [point(-72.33, -66.2, wind_speed=11.0)])])
+    with pytest.warns(UserWarning, match="s1/scat/hscat_hy-2b_25km"):
+        paths, _ = run_recipe(write(tmp_path, BASE))
+    assert len(paths) == 1
+
+
+def test_product_dirs_prefers_the_folder_named_and_warns_when_none_exists(tmp_path):
+    import warnings
+
+    from soba_reference_repo.coalign.recipe import product_dirs
+
+    (tmp_path / "s1" / "swot" / "d2").mkdir(parents=True)
+    (tmp_path / "swot" / "d0").mkdir(parents=True)
+    (tmp_path / "rcm" / "alti" / "cci").mkdir(parents=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")             # a folder found where named: no warning
+        assert product_dirs({"stac_root": tmp_path, "sar_mode": "WV",
+                             "products": ["swot/d0", "s1/swot/d2"]}) == [
+            tmp_path / "swot" / "d0", tmp_path / "s1" / "swot" / "d2"]
+    with pytest.warns(UserWarning, match="rcm/alti/cci"):
+        assert product_dirs({"stac_root": tmp_path, "sar_mode": "SC50M",
+                             "products": ["alti/cci"]}) == [tmp_path / "rcm" / "alti" / "cci"]
+    with pytest.warns(UserWarning, match="gives no row"):
+        assert product_dirs({"stac_root": tmp_path, "sar_mode": "IW",
+                             "products": ["alti/cmems"]}) == [tmp_path / "alti" / "cmems"]
 
 
 def test_a_source_without_a_reader_yet_is_refused(tmp_path, monkeypatch):

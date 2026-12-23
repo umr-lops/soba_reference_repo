@@ -1,4 +1,4 @@
-exclude: ^(assets/|src/soba_reference_repo/validator\.py$)
+exclude: ^(assets/|src/soba_reference_repo/validation/benchmark\.py$)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -23,7 +23,7 @@ repos:
     hooks:
       - id: pytest
         name: pytest
-        entry: /home/il/miniforge3/envs/SOBA/bin/python -m pytest -q
+        entry: pixi run test   # the pixi environment of pyproject.toml
         language: system
         pass_filenames: false
         always_run: true
