@@ -16,7 +16,6 @@ product listed first in the recipe is kept and the others are counted in the man
 from __future__ import annotations
 
 import hashlib
-import html
 import json
 import re
 import shutil
@@ -32,23 +31,18 @@ import pyarrow.parquet as pq
 
 from . import spec
 from .coalign.iw import Archives
-from .html_report import _TEMPLATE, PLOTLY_JS, aggregate, column_conformity
 from .pdf_support import library_version
+from .product_format import VARIABLES, reference_kind, validate_product, write_report
 
 KIND = "iw-test"
 SPEC_URL = "https://soba.ifremer.fr/parquet_format_specification.html"
 CURATED_RE = re.compile(
     r"(S1[A-D])_curated_IW_\d{8}_\d{8}_\d{8}_(SV|SH|DV|DH)_(.+)_\d+\.\d+\.parquet")
-# variable of the file name: (task of the SAFE list, <param> of the TEST column <ref>_<param>,
-# curated column of each reference, units, label, histogram bins of the report)
-VARIABLES = {
-    "swh": ("wave", "swh", {"alti": "swh_alti", "swot": "swh_swot"}, "m",
-            "Reference Hs (m)", (0, 15, 0.1)),
-    "wind-speed": ("wind", "windspeed", {"scat": "windspeed_scat"}, "m s-1",
-                   "Reference wind speed (m/s)", (0, 30, 0.5)),
-    "wind-direction": ("wind", "winddirection", {"scat": "winddirection_scat"},
-                       "degrees clockwise from North, direction the wind blows to",
-                       "Reference wind direction (deg)", (0, 360, 10)),
+# variable of the file name: (task of the SAFE list, curated column of each reference)
+SOURCES = {
+    "swh": ("wave", {"alti": "swh_alti", "swot": "swh_swot"}),
+    "wind-speed": ("wind", {"scat": "windspeed_scat"}),
+    "wind-direction": ("wind", {"scat": "winddirection_scat"}),
 }
 SAFE_COLUMNS = {"sar_path_ocn": "sar_safe_ocn", "sar_path_slc": "sar_safe_slc",
                 "sar_path_grd": "sar_safe_grd"}
@@ -61,30 +55,21 @@ SAR_COLUMNS = (
 )
 REF_NAMES = ("lon", "lat", "time", "source", "distance_to_coast", "id", "flag",
              "time_delta_min")
-# May be null: SAFEs not on the archive, geometry absent from the sources (both mandatory in the
-# spec), and the columns that the spec does not ask for.
-NULLABLE = ("sar_path_ocn", "sar_path_slc", "sar_path_grd", "sar_orbit_direction")
-REF_NULLABLE = ("geometry", "id", "flag", "time_delta_min")
 _RECIPE_KEYS = {"kind", "production_date", "version", "output_dir", "safe_list",
                 "safe_list_sha256", "archives", "datasets"}
 
 
 def reference_columns(variable: str, kind: str) -> dict[str, str]:
     """``ref_<name>`` -> ``<ref>_<name>`` for one reference kind (alti, swot, scat)."""
-    names = ("lon", "lat", VARIABLES[variable][1], *REF_NAMES[2:], "geometry")
+    names = ("lon", "lat", VARIABLES[variable][0], *REF_NAMES[2:])
     return {f"ref_{name}": f"{kind}_{name}" for name in names}
 
 
 def output_columns(variable: str) -> list[str]:
     """Columns of the TEST Parquet of a variable, in order."""
-    blocks = [reference_columns(variable, kind).values() for kind in VARIABLES[variable][2]]
+    blocks = [reference_columns(variable, kind).values() for kind in SOURCES[variable][1]]
     return [*SAR_COLUMNS, *(name for block in blocks for name in block), "ref_product",
             "source_dataset"]
-
-
-def reference_kind(product: str) -> str:
-    """alti, swot or scat, from the ``<refproductname>`` of a curated dataset."""
-    return "swot" if "SWOT" in product else "scat" if product.startswith("KNMI") else "alti"
 
 
 def sha256(path) -> str:
@@ -158,7 +143,7 @@ def read_safe_list(path) -> dict[str, list[str]]:
 
 def _select(source: Path, variable: str, safes: pa.Array) -> pd.DataFrame:
     """Rows of one curated dataset whose GRD SAFE is listed, with the TEST column names."""
-    _, param, parameters, *_ = VARIABLES[variable]
+    parameters, param = SOURCES[variable][1], VARIABLES[variable][0]
     product = CURATED_RE.fullmatch(source.name).group(3)
     parameter = parameters.get(reference_kind(product))
     if parameter is None:
@@ -171,7 +156,7 @@ def _select(source: Path, variable: str, safes: pa.Array) -> pd.DataFrame:
         columns=wanted, filter=pc.field("sar_safe_grd").isin(safes)
     ).to_pandas(types_mapper={pa.int64(): pd.Int64Dtype()}.get)
     frame = frame.rename(columns={parameter: f"ref_{param}"})
-    return frame.assign(ref_geometry=None, ref_product=product, source_dataset=source.name)
+    return frame.assign(ref_product=product, source_dataset=source.name)
 
 
 def build_test_frame(inputs, variable, safes) -> tuple[pd.DataFrame, list[dict]]:
@@ -196,7 +181,7 @@ def name_by_reference(frame, variable) -> pd.DataFrame:
     """The TEST columns: ``ref_*`` values moved to the ``<ref>_*`` set of each row's reference."""
     kinds = frame["ref_product"].map(reference_kind)
     out = frame[[*SAR_COLUMNS, "ref_product", "source_dataset"]].copy()
-    for kind in VARIABLES[variable][2]:
+    for kind in SOURCES[variable][1]:
         for name, column in reference_columns(variable, kind).items():
             out[column] = frame[name].where(kinds == kind)
     return out[output_columns(variable)]
@@ -213,7 +198,7 @@ def refresh_paths(frame, archives: Archives) -> None:
 
 def _schema(variable: str) -> pa.Schema:
     floats = {"incidence_angle", "elevation_angle", "ground_heading", "distance_to_coast", "lon",
-              "lat", "time_delta_min", VARIABLES[variable][1]}
+              "lat", "time_delta_min", VARIABLES[variable][0]}
 
     def kind(column):
         name = column.split("_", 1)[1]
@@ -222,40 +207,6 @@ def _schema(variable: str) -> pa.Schema:
         return pa.int64() if name == "flag" else pa.float64() if name in floats else pa.string()
 
     return pa.schema([(name, kind(name)) for name in output_columns(variable)])
-
-
-def validate_test_file(path, variable) -> None:
-    """Check a written TEST Parquet: columns, types, mandatory values, keys."""
-    table = pq.read_table(path)
-    if not table.schema.equals(_schema(variable)):
-        raise ValueError(f"{path}: unexpected schema")
-    if table.num_rows == 0:
-        raise ValueError(f"{path}: no row")
-    kinds = pd.Series(table["ref_product"].to_pylist()).map(reference_kind)
-    if not set(kinds) <= set(VARIABLES[variable][2]):
-        raise ValueError(f"{path}: unexpected reference {sorted(set(kinds))}")
-    expected = {name: table.num_rows for name in (*SAR_COLUMNS, "source_dataset")
-                if name not in NULLABLE}
-    for kind in VARIABLES[variable][2]:
-        rows = pa.array(kinds == kind)
-        for name, column in reference_columns(variable, kind).items():
-            filled = pc.is_valid(table[column])
-            if pc.any(pc.and_not(filled, rows)).as_py():
-                raise ValueError(f"{path}: {column} filled on a row of another reference")
-            if name.removeprefix("ref_") not in REF_NULLABLE:
-                expected[column] = pc.sum(rows).as_py()
-        for column, bound in ((f"{kind}_lon", 180), (f"{kind}_lat", 90)):
-            if (pc.max(pc.abs(table[column])).as_py() or 0) > bound:
-                raise ValueError(f"{path}: {column} out of range")
-    for name, count in expected.items():
-        missing = count - pc.sum(pc.invert(pc.is_null(table[name], nan_is_null=True))).as_py()
-        if missing:
-            raise ValueError(f"{path}: {missing} missing values in {name}")
-    if pc.count_distinct(table["primary_key"]).as_py() != table.num_rows:
-        raise ValueError(f"{path}: repeated primary_key")
-    if not all(key.startswith(f"{safe}_") for key, safe in zip(
-            table["primary_key"].to_pylist(), table["sar_safe_grd"].to_pylist())):
-        raise ValueError(f"{path}: primary_key does not start with sar_safe_grd")
 
 
 def missing_values(frame, variable) -> dict[str, int]:
@@ -268,7 +219,7 @@ def missing_values(frame, variable) -> dict[str, int]:
 
 
 def _attributes(recipe, variable, sources, frame) -> dict[str, str]:
-    task, param, parameters, units, *_ = VARIABLES[variable]
+    (task, parameters), (param, _, units, *_) = SOURCES[variable], VARIABLES[variable]
     kinds = {kind: [] for kind in parameters}
     for source in sources:
         if source["kept_rows"]:
@@ -296,43 +247,6 @@ def _attributes(recipe, variable, sources, frame) -> dict[str, str]:
     }
 
 
-def write_report(path, frame, variable, sources, recipe, output) -> Path:
-    """Interactive HTML page of a TEST Parquet (template of the producer reports)."""
-    _, param, _, _, label, bins = VARIABLES[variable]
-    column = f"ref_{param}"  # one histogram for the rows of every reference
-    variables = [(column, label, bins)]
-    subsets, data = [{"id": "ALL", "level": 0, "parent": None}], {"ALL": None}
-    data["ALL"] = aggregate(frame, variables)
-    for product, part in frame.groupby("ref_product"):
-        subsets.append({"id": product, "level": 1, "parent": "ALL"})
-        data[product] = aggregate(part, variables)
-        for unit, rows in part.groupby(part["primary_key"].str[:3]):
-            subsets.append({"id": f"{product} / {unit}", "level": 2, "parent": product})
-            data[f"{product} / {unit}"] = aggregate(rows, variables, with_map=False)
-    title = (f"IW {variable} {recipe['version']} — reference test dataset report "
-             f"({recipe['production_date']})")
-    payload = {
-        "title": title, "kind": "test dataset", "product": VARIABLES[variable][0],
-        "curated": False,
-        "version": recipe["version"], "production_date": recipe["production_date"],
-        "variables": [{"id": column, "label": label, "bins": list(bins)}],
-        "subsets": subsets, "groups": [{"id": "kept", "label": "Test rows"}],
-        "months": sorted(data["ALL"]["monthly"]), "data": {"kept": data}, "cascade": [],
-        "files": [{"catalogue": source["file"].split("_")[0], "file": source["file"],
-                   "input": source["selected_rows"], "rows": source["kept_rows"]}
-                  for source in sources],
-        "columns": column_conformity([path]), "previous": None,
-    }
-    page = (_TEMPLATE.read_text(encoding="utf-8")
-            .replace("__TITLE__", html.escape(title)).replace("__PLOTLY__", PLOTLY_JS)
-            .replace("__PAYLOAD__", json.dumps(payload, separators=(",", ":"))
-                     .replace("</", "<\\/")))
-    output = Path(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(page, encoding="utf-8")
-    return output
-
-
 def run_iw_test_recipe(recipe_path) -> int:
     """Write the TEST Parquets, their HTML pages and the manifest in a new ``output_dir``."""
     recipe = read_recipe(recipe_path)
@@ -349,7 +263,7 @@ def run_iw_test_recipe(recipe_path) -> int:
     try:
         for item in recipe["datasets"]:
             variable = item["variable"]
-            safes = listed[VARIABLES[variable][0]]
+            safes = listed[SOURCES[variable][0]]
             frame, sources = build_test_frame(item["inputs"], variable, safes)
             if archives:
                 refresh_paths(frame, archives)
@@ -360,9 +274,11 @@ def run_iw_test_recipe(recipe_path) -> int:
             path = root / (f"S1_reference_test_dataset_IW_{recipe['production_date']}_{variable}"
                            f"_{recipe['version']}.parquet")
             pq.write_table(table, path, compression="zstd")
-            validate_test_file(path, variable)
-            report = write_report(path, frame, variable, sources, recipe,
-                                  root / "report" / f"{path.stem}.html")
+            validate_product(path)
+            report = write_report(path, root / "report" / f"{path.stem}.html", [
+                {"catalogue": source["file"][:3], "file": source["file"],
+                 "input": source["selected_rows"], "rows": source["kept_rows"]}
+                for source in sources])
             manifest["datasets"].append({
                 "variable": variable, "file": path.name, "sha256": sha256(path),
                 "report": str(report.relative_to(root)), "rows": len(frame),

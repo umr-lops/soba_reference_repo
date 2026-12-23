@@ -307,7 +307,13 @@ configurable rule last. See [usage details](docs/usage.rst).
 ### TARGET only
 
 `soba_create_target_dataset --test-dir <dir> --out-dir <dir> [--only PATTERN]` writes the TARGET
-of already published TEST files.
+of already published TEST files: the SAR identifiers and the position and time of the reference,
+without the reference value. The columns follow those of the TEST: `sar_safe_grd` in IW, one set
+of `<ref>_lon`, `<ref>_lat`, `<ref>_time` per reference kind. `--html` adds a page per file.
+
+`soba_rename_test_references --test-dir <dir> --out-dir <new dir> --version X.Y
+--production-date YYYYMMDD` rewrites TEST files whose columns are named `ref_*` (WV 0.1) with the
+names of the spec (`alti_*`, `swot_*`, `scat_*`); rows, values and order do not change.
 
 ### IW TEST datasets (`kind = "iw-test"`)
 
@@ -324,7 +330,6 @@ per variable: `swh` (altimeters and SWOT, task `wave`), `wind-speed` and `wind-d
 - `primary_key` is unique: when two products share one (the same altimeter point in the CCI and
   CMEMS databases), the row of the first one in `inputs` is kept.
 - `sar_path_*` are looked up again under `[archives]`; empty when the SAFE is not there.
-- `<ref>_geometry` is written empty: the curated datasets have no footprint of the reference.
 - Each Parquet has an interactive page, `report/<name>.html`.
 
 ## CHALLENGER
@@ -355,7 +360,17 @@ soba_validate_parquets --type target --file path/to/SCAT_TARGET.parquet --refere
 soba_validate_parquets --type challenger --file path/to/CHALLENGER.parquet
 ```
 
-`--reference swot` is the default; use `--reference scat` for SCAT TEST / TARGET files. The report
+IW files, and WV files that mix references, have one set of columns per reference; several files
+are accepted:
+
+```bash
+soba_validate_parquets --type test --file path/to/iw_test/*.parquet
+soba_validate_parquets --type target --reference mixed --file path/to/wv_target/*.parquet
+```
+
+`--reference mixed` is the default for IW files (it checks the file name, columns, types, missing
+values, that a row fills one reference only, primary keys, global attributes, and that a TARGET
+holds no other column). For the others `--reference swot` is the default; use `--reference scat` for SCAT TEST / TARGET files. The report
 shows the filename, row and column counts, a `[PASS]` checklist and a `Schema checked:` line with
 the checked column names and accepted types; skipped checks and single-file limitations are named.
 A failed validation reports the error without a success checklist. Single-file validation does not
@@ -375,7 +390,7 @@ Each check is reported `[PASS]`, `[WARN]` or `[FAIL]`; the command exits 1 when 
 `[FAIL]`.
 
 The checks follow the parquet format specification (`src/soba_reference_repo/spec.py`, spec
-1.7.0); the last two rows are SOBA production checks outside the spec.
+1.9.0); the last two rows are SOBA production checks outside the spec.
 
 | Check | catalogue | curated |
 |---|---|---|

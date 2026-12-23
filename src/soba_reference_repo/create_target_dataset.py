@@ -8,17 +8,21 @@ SOBA parquet format specification, "Target dataset" section (WV §3.5, naming §
 
 The projection keeps only the SAR identifiers and the reference location/time::
 
-    primary_key, sar-safe-slc, sar-safe-ocn, ref_lon, ref_lat, ref_time
+    primary_key, sar_safe_grd (IW), sar_safe_slc, sar_safe_ocn, <ref>_lon, <ref>_lat, <ref>_time
+
+with one ``<ref>_*`` set per reference kind of the TEST (``alti``, ``swot``, ``scat``); a row
+fills the set of its own reference. TEST files that still name their columns ``ref_*`` (WV 0.1)
+give ``ref_lon``, ``ref_lat``, ``ref_time``.
 
 Because the row order and the ``primary_key`` sequence are preserved, a
 challenger prediction file (``primary_key`` + predicted value) can be joined
 straight back onto the TEST dataset for scoring.
 
-The SAFE-name columns follow the normalized (hyphen) spelling of the published
-TEST export; an underscored spelling is accepted for forward compatibility.
+The SAFE-name columns keep the spelling of the TEST (``sar_safe_*``, or ``sar-safe-*`` in WV
+0.1).
 
 Usage:
-    soba_create_target_dataset --test-dir <dir> --out-dir <dir> [--only PATTERN]
+    soba_create_target_dataset --test-dir <dir> --out-dir <dir> [--only PATTERN] [--html]
 """
 
 from __future__ import annotations
@@ -32,9 +36,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .pdf_support import library_version
+from .product_format import NAME_RE, kinds_of, target_columns, validate_product, write_report
 
-# The six TARGET columns, in output order (the SAFE columns are re-resolved to
-# whichever spelling the TEST Parquet uses, see :func:`_resolved_target_columns`).
+# The six TARGET columns of a TEST with ``ref_*`` columns, in output order (the SAFE columns are
+# re-resolved to the spelling of the TEST Parquet, see :func:`_resolved_target_columns`).
 TARGET_COLUMNS = ["primary_key", "sar-safe-slc", "sar-safe-ocn", "ref_lon", "ref_lat", "ref_time"]
 _SAFE_ALIASES = {
     "sar-safe-slc": ("sar-safe-slc", "sar_safe_slc"),
@@ -51,12 +56,16 @@ _SOURCE_KEYS = (
     "soba_split_export_version",
     "soba_task",
     "soba_primary_key_policy",
+    "soba_selection",
+    "dataset_version",
 )
 
 
 def _resolved_target_columns(names) -> list[str]:
-    """Return the six TARGET columns using the TEST Parquet's SAFE-name spelling."""
+    """Return the TARGET columns of a TEST Parquet with these column names."""
     names = set(names)
+    if kinds_of(names):
+        return target_columns(names)
     resolved = []
     for column in TARGET_COLUMNS:
         if column in _SAFE_ALIASES:
@@ -81,7 +90,7 @@ def target_name(test_name: str) -> str:
 
 
 def build_target_from_test(test_path: Path) -> pa.Table:
-    """Project one TEST Parquet to its TARGET (six columns, order preserved)."""
+    """Project one TEST Parquet to its TARGET (row order preserved)."""
     table = pq.read_table(Path(test_path))
     columns = _resolved_target_columns(table.column_names)
     missing = [column for column in columns if column not in table.column_names]
@@ -93,7 +102,7 @@ def build_target_from_test(test_path: Path) -> pa.Table:
 
 
 def validate_target_table(target: pa.Table, columns: list[str] | None = None) -> None:
-    """Check the six-column TARGET contract on a freshly projected table."""
+    """Check the TARGET contract on a freshly projected table."""
     columns = columns or list(target.column_names)
     if list(target.column_names) != columns:
         raise ValueError(f"TARGET columns must be {columns}, got {list(target.column_names)}")
@@ -109,25 +118,25 @@ def validate_target_table(target: pa.Table, columns: list[str] | None = None) ->
     if len(set(key_values)) != len(key_values):
         raise ValueError("TARGET primary_key values must be unique")
 
-    for name in columns[1:3]:
+    for name in (c for c in columns if c.startswith("sar")):
         column = target.column(name)
         if not (pa.types.is_string(column.type) or pa.types.is_large_string(column.type)):
             raise ValueError(f"TARGET {name} must be a string, got {column.type}")
         if column.null_count:
             raise ValueError(f"TARGET {name} values must be non-null")
 
-    for name in ("ref_lon", "ref_lat"):
-        column = target.column(name)
-        if not pa.types.is_floating(column.type):
-            raise ValueError(f"TARGET {name} must be a float, got {column.type}")
-        if column.null_count:
-            raise ValueError(f"TARGET {name} values must be non-null")
-
-    ref_time = target.column("ref_time")
-    if not pa.types.is_timestamp(ref_time.type):
-        raise ValueError(f"TARGET ref_time must be a timestamp, got {ref_time.type}")
-    if ref_time.null_count:
-        raise ValueError("TARGET ref_time values must be non-null")
+    # Each row fills lon, lat and time of exactly one reference.
+    for name, is_type, label in (("lon", pa.types.is_floating, "a float"),
+                                 ("lat", pa.types.is_floating, "a float"),
+                                 ("time", pa.types.is_timestamp, "a timestamp")):
+        filled = 0
+        for column_name in (c for c in columns if c.endswith(f"_{name}")):
+            column = target.column(column_name)
+            if not is_type(column.type):
+                raise ValueError(f"TARGET {column_name} must be {label}, got {column.type}")
+            filled += len(column) - column.null_count
+        if filled != target.num_rows:
+            raise ValueError(f"TARGET <ref>_{name} values must be non-null, one per row")
 
 
 def _target_metadata(test_path: Path, production_date: str) -> dict[bytes, bytes]:
@@ -204,6 +213,8 @@ def validate_target_file(target_path: Path, test_path: Path | None = None) -> bo
             raise ValueError("TARGET row count differs from the TEST Parquet")
         if test.column("primary_key").to_pylist() != table.column("primary_key").to_pylist():
             raise ValueError("TARGET primary_key sequence differs from the TEST Parquet")
+    if kinds_of(schema.names) and NAME_RE.fullmatch(target_path.name):
+        validate_product(target_path)
     return True
 
 
@@ -216,6 +227,8 @@ def main(argv=None) -> int:
                         help="directory to write the TARGET Parquets into")
     parser.add_argument("--only", default="*",
                         help="glob pattern matching the TEST Parquet basenames")
+    parser.add_argument("--html", action="store_true",
+                        help="also write report/<name>.html (TEST files with <ref>_* columns)")
     args = parser.parse_args(argv)
 
     test_dir = Path(args.test_dir)
@@ -229,6 +242,10 @@ def main(argv=None) -> int:
     for test_path in paths:
         out = write_target(Path(test_path), args.out_dir)
         count += 1
+        if args.html:
+            rows = pq.read_metadata(out).num_rows
+            write_report(out, args.out_dir / "report" / f"{out.stem}.html", [
+                {"catalogue": "test", "file": Path(test_path).name, "input": rows, "rows": rows}])
         print(f"TARGET: {out}  ({out.stat().st_size / 1e6:.2f} MB)")
     print(f"created {count} TARGET Parquet(s) in {args.out_dir}")
     return 0
